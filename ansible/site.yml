@@ -1,0 +1,34 @@
+---
+- name: Bootstrap Canonical Kubernetes, Argo CD, and GitOps Platform
+  hosts: k8s_nodes
+  gather_facts: true
+
+  pre_tasks:
+    - name: Ensure Ubuntu 22.04+ host meets Canonical Kubernetes prerequisites
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_major_version | int >= 22
+          - ansible_memtotal_mb >= 7000
+        fail_msg: >-
+          Canonical Kubernetes with the full app + monitoring stack requires
+          Ubuntu 22.04+ and at least 8 GB RAM (found {{ ansible_distribution }}
+          {{ ansible_distribution_version }} with {{ ansible_memtotal_mb }} MB RAM).
+      tags: [always]
+
+    - name: Update apt package cache and install baseline system tools
+      ansible.builtin.apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - python3-pip
+          - python3-kubernetes
+          - python3-yaml
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      tags: [prereqs]
+
+  roles: []

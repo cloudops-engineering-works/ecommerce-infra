@@ -8,3 +8,6 @@ terraform/terraform.tfvars
 
 # Auto-generated Ansible inventory (contains live AWS instance IDs)
 ansible/inventory.ini
+
+# Ansible secrets (plaintext local overrides)
+ansible/group_vars/secrets.yml

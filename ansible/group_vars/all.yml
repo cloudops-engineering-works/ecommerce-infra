@@ -1,0 +1,25 @@
+# Canonical Kubernetes snap configuration (1.36 LTS track)
+k8s_snap_channel: "1.36-classic/stable"
+k8s_bootstrap_timeout: "5m"
+kubeconfig_path: "/home/ubuntu/.kube/config"
+
+# Argo CD Helm release configuration
+argocd_namespace: "argocd"
+argocd_release_name: "argocd"
+argocd_chart_repo_name: "argo"
+argocd_chart_repo_url: "https://argoproj.github.io/argo-helm"
+argocd_chart_version: "7.8.2"
+argocd_ingress_host: "argocd.example.com"
+
+# GitOps repository wiring
+github_org: "cloudops-engineering-works"
+gitops_repo_url: "https://github.com/cloudops-engineering-works/ecommerce-gitops.git"
+infra_repo_url: "https://github.com/cloudops-engineering-works/ecommerce-infra.git"
+gitops_target_revision: "main"
+argocd_root_app_path: "argocd/root-app.yaml"
+
+# Application namespaces managed by Argo CD
+app_namespaces:
+  - staging
+  - production
+  - monitoring
