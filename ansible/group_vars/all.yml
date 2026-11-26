@@ -1,5 +1,5 @@
 # Canonical Kubernetes snap configuration (1.36 LTS track)
-k8s_snap_channel: "1.36-classic/stable"
+k8s_snap_channel: "1.37-classic/stable"
 k8s_bootstrap_timeout: "5m"
 kubeconfig_path: "/home/ubuntu/.kube/config"
 

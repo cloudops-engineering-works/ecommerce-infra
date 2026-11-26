@@ -31,4 +31,6 @@
         cache_valid_time: 3600
       tags: [prereqs]
 
-  roles: []
+  roles:
+    - role: canonical_k8s
+      tags: [k8s]

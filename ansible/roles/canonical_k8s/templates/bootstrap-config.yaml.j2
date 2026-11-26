@@ -1,0 +1,18 @@
+# Managed by Ansible (canonical_k8s role) — declarative Canonical Kubernetes bootstrap config
+cluster-config:
+  network:
+    enabled: true
+  dns:
+    enabled: true
+  metrics-server:
+    enabled: true
+  local-storage:
+    enabled: true
+    default: true
+  load-balancer:
+    enabled: true
+    l2-mode: true
+    cidrs:
+      - "{{ ansible_default_ipv4.address }}/32"
+  ingress:
+    enabled: true
