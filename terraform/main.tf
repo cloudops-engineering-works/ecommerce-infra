@@ -22,3 +22,16 @@ module "compute" {
   ssh_public_key             = var.ssh_public_key
   existing_key_name          = var.existing_key_name
 }
+
+module "database" {
+  count  = var.create_rds ? 1 : 0
+  source = "./modules/database"
+
+  name_prefix           = local.name_prefix
+  db_subnet_group_name  = module.network.db_subnet_group_name
+  rds_security_group_id = aws_security_group.rds.id
+  db_instance_class     = var.db_instance_class
+  db_name               = var.db_name
+  db_username           = var.db_username
+  db_password           = var.db_password
+}

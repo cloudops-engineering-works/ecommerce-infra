@@ -5,3 +5,6 @@ terraform/.terraform/
 terraform/*.tfstate
 terraform/*.tfstate.*
 terraform/terraform.tfvars
+
+# Auto-generated Ansible inventory (contains live AWS instance IDs)
+ansible/inventory.ini

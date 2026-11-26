@@ -83,3 +83,34 @@ variable "existing_key_name" {
   type        = string
   default     = ""
 }
+
+variable "create_rds" {
+  description = "Set true to provision Tier 3 Private RDS PostgreSQL inside the DB Subnet Group"
+  type        = bool
+  default     = true
+}
+
+variable "db_instance_class" {
+  description = "RDS PostgreSQL instance class (db.t4g.micro is AWS Free Tier eligible)"
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "db_name" {
+  description = "Initial PostgreSQL database name"
+  type        = string
+  default     = "vendure"
+}
+
+variable "db_username" {
+  description = "Master PostgreSQL username"
+  type        = string
+  default     = "vendure"
+}
+
+variable "db_password" {
+  description = "Master PostgreSQL password (supply in terraform.tfvars or TF_VAR_db_password)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

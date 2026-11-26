@@ -52,3 +52,18 @@ output "alb_dns_name" {
   description = "Public DNS endpoint of the Tier 1 Application Load Balancer"
   value       = module.compute.alb_dns_name
 }
+
+output "rds_address" {
+  description = "Private DNS hostname of Tier 3 RDS PostgreSQL (empty when create_rds = false)"
+  value       = try(module.database[0].db_address, "")
+}
+
+output "rds_endpoint" {
+  description = "Full host:port endpoint of Tier 3 RDS PostgreSQL"
+  value       = try(module.database[0].db_endpoint, "")
+}
+
+output "ansible_inventory_path" {
+  description = "Path to the auto-generated Ansible inventory file"
+  value       = local_file.ansible_inventory.filename
+}
