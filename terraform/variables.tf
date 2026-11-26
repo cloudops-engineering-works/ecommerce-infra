@@ -48,3 +48,9 @@ variable "k8s_ingress_http_port" {
     error_message = "k8s_ingress_http_port must be a valid TCP port between 1 and 65535."
   }
 }
+
+variable "ecr_repositories" {
+  description = "List of ECR repository names to provision for application container images"
+  type        = list(string)
+  default     = ["ecommerce-frontend", "ecommerce-backend"]
+}

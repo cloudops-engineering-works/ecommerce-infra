@@ -27,3 +27,13 @@ output "rds_security_group_id" {
   description = "Security Group ID attached to Tier 3 RDS PostgreSQL"
   value       = aws_security_group.rds.id
 }
+
+output "ecr_repository_urls" {
+  description = "Map of ECR repository names to their registry URLs"
+  value       = { for k, repo in aws_ecr_repository.apps : k => repo.repository_url }
+}
+
+output "k8s_node_iam_role_arn" {
+  description = "ARN of the IAM Role attached to the Tier 2 Kubernetes node"
+  value       = module.compute.k8s_node_iam_role_arn
+}
