@@ -18,3 +18,9 @@ variable "az_count" {
     error_message = "az_count must be 2 or 3 to satisfy AWS multi-AZ requirements for ALB and RDS."
   }
 }
+
+variable "nat_instance_type" {
+  description = "ARM64 EC2 instance type for the cost-optimized fck-nat instance"
+  type        = string
+  default     = "t4g.nano"
+}

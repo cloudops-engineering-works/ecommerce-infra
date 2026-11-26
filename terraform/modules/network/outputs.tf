@@ -32,3 +32,8 @@ output "db_subnet_group_name" {
   description = "Name of the RDS DB Subnet Group spanning Tier 3 subnets"
   value       = aws_db_subnet_group.this.name
 }
+
+output "fck_nat_instance_id" {
+  description = "EC2 instance ID of the fck-nat outbound NAT instance"
+  value       = aws_instance.fck_nat.id
+}
