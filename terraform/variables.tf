@@ -54,3 +54,32 @@ variable "ecr_repositories" {
   type        = list(string)
   default     = ["ecommerce-frontend", "ecommerce-backend"]
 }
+
+variable "k8s_instance_type" {
+  description = "x86_64 EC2 instance type for the Tier 2 Kubernetes node (minimum 8 GB RAM recommended)"
+  type        = string
+  default     = "t3a.large"
+}
+
+variable "k8s_root_volume_size" {
+  description = "Root gp3 EBS volume size in GB for the Tier 2 Kubernetes node"
+  type        = number
+  default     = 40
+
+  validation {
+    condition     = var.k8s_root_volume_size >= 30
+    error_message = "k8s_root_volume_size must be at least 30 GB to hold OS, container images, and monitoring storage."
+  }
+}
+
+variable "ssh_public_key" {
+  description = "SSH public key string used to create an AWS key pair for SSH-over-SSM access"
+  type        = string
+  default     = ""
+}
+
+variable "existing_key_name" {
+  description = "Existing AWS EC2 key pair name (used only if ssh_public_key is empty)"
+  type        = string
+  default     = ""
+}

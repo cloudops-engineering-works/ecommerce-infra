@@ -37,3 +37,18 @@ output "k8s_node_iam_role_arn" {
   description = "ARN of the IAM Role attached to the Tier 2 Kubernetes node"
   value       = module.compute.k8s_node_iam_role_arn
 }
+
+output "k8s_node_instance_id" {
+  description = "EC2 instance ID of the private Tier 2 Kubernetes node (SSM target)"
+  value       = module.compute.k8s_node_instance_id
+}
+
+output "k8s_node_private_ip" {
+  description = "Private IPv4 address of the Tier 2 Kubernetes node"
+  value       = module.compute.k8s_node_private_ip
+}
+
+output "alb_dns_name" {
+  description = "Public DNS endpoint of the Tier 1 Application Load Balancer"
+  value       = module.compute.alb_dns_name
+}
