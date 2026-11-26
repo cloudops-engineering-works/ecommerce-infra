@@ -1,1 +1,7 @@
 helm/monitoring/charts/
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
