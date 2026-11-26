@@ -1,0 +1,11 @@
+---
+kubeconfig_path: "/home/ubuntu/.kube/config"
+argocd_namespace: "argocd"
+github_org: "cloudops-engineering-works"
+gitops_repo_url: "https://github.com/cloudops-engineering-works/ecommerce-gitops.git"
+gitops_target_revision: "main"
+argocd_root_app_dir: "argocd/apps"
+app_namespaces:
+  - staging
+  - production
+  - monitoring

@@ -36,3 +36,5 @@
       tags: [k8s]
     - role: argocd
       tags: [argocd]
+    - role: gitops_bootstrap
+      tags: [gitops]
