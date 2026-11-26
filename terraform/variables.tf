@@ -37,3 +37,14 @@ variable "nat_instance_type" {
   type        = string
   default     = "t4g.nano"
 }
+
+variable "k8s_ingress_http_port" {
+  description = "TCP port on the Tier 2 Kubernetes node where the Ingress controller listens for ALB traffic"
+  type        = number
+  default     = 80
+
+  validation {
+    condition     = var.k8s_ingress_http_port >= 1 && var.k8s_ingress_http_port <= 65535
+    error_message = "k8s_ingress_http_port must be a valid TCP port between 1 and 65535."
+  }
+}

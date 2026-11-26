@@ -12,3 +12,18 @@ output "fck_nat_instance_id" {
   description = "Instance ID of the fck-nat outbound NAT instance"
   value       = module.network.fck_nat_instance_id
 }
+
+output "alb_security_group_id" {
+  description = "Security Group ID attached to the Tier 1 ALB"
+  value       = aws_security_group.alb.id
+}
+
+output "k8s_node_security_group_id" {
+  description = "Security Group ID attached to the Tier 2 Kubernetes node"
+  value       = aws_security_group.k8s_node.id
+}
+
+output "rds_security_group_id" {
+  description = "Security Group ID attached to Tier 3 RDS PostgreSQL"
+  value       = aws_security_group.rds.id
+}
