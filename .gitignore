@@ -1,13 +1,19 @@
-helm/monitoring/charts/
+# Terraform: working directories and local state can contain secrets or huge binaries
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+# .terraform.lock.hcl is NOT ignored. Commit it so provider versions are pinned.
 
-# Terraform
-terraform/.terraform/
-terraform/*.tfstate
-terraform/*.tfstate.*
-terraform/terraform.tfvars
+# Ansible
+*.retry
+.vault_pass
+vault-password*
 
-# Auto-generated Ansible inventory (contains live AWS instance IDs)
-ansible/inventory.ini
-
-# Ansible secrets (plaintext local overrides)
-ansible/group_vars/secrets.yml
+# Keys and local secrets
+*.pem
+*.key
+.env
+.env.*
