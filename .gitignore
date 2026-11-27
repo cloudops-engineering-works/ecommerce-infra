@@ -19,3 +19,6 @@ vault-password*
 .env.*
 # paste any removed rules you want back here
 # paste any removed rules you want back here
+
+# Real backend settings contain the AWS account ID
+backend.hcl
