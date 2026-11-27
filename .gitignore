@@ -22,3 +22,12 @@ vault-password*
 
 # Real backend settings contain the AWS account ID
 backend.hcl
+
+# Downloaded Helm dependency charts (restored)
+helm/monitoring/charts/
+
+# Auto-generated Ansible inventory, contains live AWS instance IDs (restored)
+ansible/inventory.ini
+
+# Ansible secrets, plaintext local overrides (restored)
+ansible/group_vars/secrets.yml
