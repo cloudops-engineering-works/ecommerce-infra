@@ -9,7 +9,7 @@
         that:
           - ansible_distribution == "Ubuntu"
           - ansible_distribution_major_version | int >= 22
-          - ansible_memtotal_mb >= 7000
+          - ansible_memtotal_mb >= 8000
         fail_msg: >-
           Canonical Kubernetes with the full app + monitoring stack requires
           Ubuntu 22.04+ and at least 8 GB RAM (found {{ ansible_distribution }}

@@ -15,11 +15,43 @@ service:
 
 ingress:
   enabled: false
-  className: traefik
+  className: cilium
   host: staging.example.com
   annotations: {}
+  tls: []
+
+# Optional Gateway API route (mutually exclusive with Ingress in practice)
+gateway:
+  enabled: false
+  hostname: staging.example.com
+  parentRefs:
+    - name: cilium-gateway
+      namespace: default
 
 env: {}
+
+# Optional Prometheus Operator / Alloy integration. Enable only after the
+# storefront exposes a /metrics endpoint.
+metrics:
+  enabled: false
+  path: /metrics
+  port: http
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+  prometheusRule:
+    enabled: false
+    rules:
+      - alert: EcommerceFrontendRestarting
+        expr: increase(kube_pod_container_status_restarts_total{container="ecommerce-frontend"}[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Storefront container is restarting frequently
+  alloyScrape:
+    enabled: false
 
 resources:
   requests:

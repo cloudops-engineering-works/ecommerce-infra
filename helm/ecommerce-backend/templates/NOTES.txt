@@ -1,0 +1,18 @@
+Backend release {{ .Release.Name }} is installed in namespace {{ .Release.Namespace }}.
+
+Image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+Service: http://{{ include "ecommerce-backend.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+{{- if .Values.ingress.enabled }}
+Ingress host: {{ .Values.ingress.host }} (class {{ .Values.ingress.className }})
+{{- end }}
+{{- if .Values.gateway.enabled }}
+Gateway API hostname: {{ .Values.gateway.hostname }}
+{{- end }}
+{{- if .Values.secretName }}
+Database credentials and Vendure secrets are read from Secret/{{ .Values.secretName }}.
+DB_* keys placed under `env` are ignored by this chart; update the Secret instead.
+{{- end }}
+{{- if .Values.metrics.enabled }}
+Metrics scraping is enabled on {{ .Values.metrics.path }}.
+{{- end }}

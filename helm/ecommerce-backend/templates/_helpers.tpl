@@ -39,3 +39,13 @@ helm.sh/chart: {{ include "ecommerce-backend.chart" . }}
 {{ include "ecommerce-backend.selectorLabels" . }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
+
+{{/* Database connection settings must come from secretName, never from env. */}}
+{{- define "ecommerce-backend.nonSecretEnv" -}}
+{{- range $key, $value := .Values.env }}
+{{- if not (has $key (list "DB_HOST" "DB_PORT" "DB_NAME" "DB_SCHEMA" "DB_USERNAME" "DB_PASSWORD")) }}
+- name: {{ $key }}
+  value: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end -}}

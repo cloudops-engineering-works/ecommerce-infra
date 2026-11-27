@@ -13,6 +13,12 @@ spec:
       {{- include "ecommerce-backend.workerSelectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if and .Values.metrics.enabled .Values.metrics.alloyScrape.enabled }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: {{ .Values.metrics.path | quote }}
+        prometheus.io/port: {{ .Values.service.targetPort | quote }}
+      {{- end }}
       labels:
         {{- include "ecommerce-backend.labels" . | nindent 8 }}
         app.kubernetes.io/component: worker
@@ -36,12 +42,10 @@ spec:
             capabilities:
               drop:
                 - ALL
-          {{- if .Values.env }}
+          {{- $appEnv := include "ecommerce-backend.nonSecretEnv" . | trim }}
+          {{- if $appEnv }}
           env:
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- $appEnv | nindent 12 }}
           {{- end }}
           {{- if .Values.secretName }}
           envFrom:

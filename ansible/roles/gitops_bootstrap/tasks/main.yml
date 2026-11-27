@@ -48,7 +48,7 @@
         password: "{{ github_pat }}"
   no_log: true
 
-- name: Create GHCR imagePullSecret in staging and production namespaces
+- name: Create GHCR imagePullSecret in application namespaces
   kubernetes.core.k8s:
     kubeconfig: "{{ kubeconfig_path }}"
     state: present
@@ -72,12 +72,10 @@
               }
             } | to_json | b64encode
           }}
-  loop:
-    - staging
-    - production
+  loop: "{{ app_workload_namespaces }}"
   no_log: true
 
-- name: Create Vendure backend runtime secrets in staging and production namespaces
+- name: Create Vendure backend runtime secrets in application namespaces
   kubernetes.core.k8s:
     kubeconfig: "{{ kubeconfig_path }}"
     state: present
@@ -96,9 +94,7 @@
         COOKIE_SECRET: "{{ vendure_cookie_secret }}"
         SUPERADMIN_USERNAME: "{{ vendure_superadmin_username }}"
         SUPERADMIN_PASSWORD: "{{ vendure_superadmin_password }}"
-  loop:
-    - staging
-    - production
+  loop: "{{ app_workload_namespaces }}"
   no_log: true
 
 - name: Create Grafana admin credentials secret in monitoring namespace

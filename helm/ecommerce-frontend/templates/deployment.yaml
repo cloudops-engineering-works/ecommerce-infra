@@ -13,6 +13,12 @@ spec:
       {{- include "ecommerce-frontend.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- if and .Values.metrics.enabled .Values.metrics.alloyScrape.enabled }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: {{ .Values.metrics.path | quote }}
+        prometheus.io/port: {{ .Values.service.targetPort | quote }}
+      {{- end }}
       labels:
         {{- include "ecommerce-frontend.labels" . | nindent 8 }}
     spec:

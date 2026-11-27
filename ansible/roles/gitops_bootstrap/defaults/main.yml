@@ -9,3 +9,6 @@ app_namespaces:
   - staging
   - production
   - monitoring
+app_workload_namespaces:
+  - staging
+  - production

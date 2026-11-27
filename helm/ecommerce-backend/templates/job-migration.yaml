@@ -38,12 +38,10 @@ spec:
             capabilities:
               drop:
                 - ALL
-          {{- if .Values.env }}
+          {{- $appEnv := include "ecommerce-backend.nonSecretEnv" . | trim }}
+          {{- if $appEnv }}
           env:
-            {{- range $key, $value := .Values.env }}
-            - name: {{ $key }}
-              value: {{ $value | quote }}
-            {{- end }}
+            {{- $appEnv | nindent 12 }}
           {{- end }}
           {{- if .Values.secretName }}
           envFrom:
