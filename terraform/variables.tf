@@ -21,3 +21,9 @@ variable "availability_zones" {
   type        = list(string)
   default     = ["ap-south-1a", "ap-south-1b"]
 }
+
+variable "ingress_node_port" {
+  description = "NodePort on the K3s node where the ingress controller listens for ALB traffic (30000-32767)"
+  type        = number
+  default     = 30080
+}
