@@ -17,3 +17,4 @@ vault-password*
 *.key
 .env
 .env.*
+# paste any removed rules you want back here
