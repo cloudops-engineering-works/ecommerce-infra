@@ -33,3 +33,24 @@ variable "ecr_keep_images" {
   type        = number
   default     = 20
 }
+
+variable "github_org" {
+  description = "GitHub organization that owns the application repositories"
+  type        = string
+  default     = "cloudops-engineering-works"
+}
+
+variable "github_repositories" {
+  description = "Application repositories allowed to push images, keyed by ECR repository suffix"
+  type        = map(string)
+  default = {
+    backend  = "ecommerce-backend"
+    frontend = "ecommerce-frontend"
+  }
+}
+
+variable "github_environments" {
+  description = "GitHub Environments allowed to assume the CI roles"
+  type        = list(string)
+  default     = ["staging", "production"]
+}
