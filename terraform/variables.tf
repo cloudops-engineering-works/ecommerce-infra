@@ -27,3 +27,9 @@ variable "ingress_node_port" {
   type        = number
   default     = 30080
 }
+
+variable "ecr_keep_images" {
+  description = "Number of most recent images to keep in each ECR repository"
+  type        = number
+  default     = 20
+}
