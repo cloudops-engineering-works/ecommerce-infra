@@ -85,3 +85,11 @@ resource "aws_route_table_association" "data" {
   subnet_id      = aws_subnet.data[count.index].id
   route_table_id = aws_route_table.data.id
 }
+
+# The database runs on EC2, so it needs outbound access for package installs and SSM.
+# It still has no public IP, so nothing outside can start a connection to it.
+resource "aws_route" "data_nat" {
+  route_table_id         = aws_route_table.data.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.main.id
+}

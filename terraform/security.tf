@@ -86,3 +86,22 @@ resource "aws_vpc_security_group_ingress_rule" "database_from_node" {
   to_port                      = 5432
   ip_protocol                  = "tcp"
 }
+
+# Database server: outbound HTTP and HTTPS only (apt, SSM)
+resource "aws_vpc_security_group_egress_rule" "database_http" {
+  security_group_id = aws_security_group.database.id
+  description       = "HTTP for package downloads"
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 80
+  to_port           = 80
+  ip_protocol       = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "database_https" {
+  security_group_id = aws_security_group.database.id
+  description       = "HTTPS for packages and SSM"
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+}
