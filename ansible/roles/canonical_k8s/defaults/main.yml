@@ -1,6 +1,0 @@
----
-k8s_snap_channel: "1.37-classic/stable"
-k8s_bootstrap_timeout: "5m"
-k8s_bootstrap_config_path: "/etc/k8s-bootstrap.yaml"
-k8s_admin_user: "ubuntu"
-kubeconfig_path: "/home/ubuntu/.kube/config"
