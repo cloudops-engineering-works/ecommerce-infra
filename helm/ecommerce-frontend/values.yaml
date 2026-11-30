@@ -5,7 +5,7 @@ image:
   tag: "initial"
   pullPolicy: IfNotPresent
 
-imagePullSecrets:
+imagePullSecrets:f
   - name: ghcr-credentials
 
 service:
