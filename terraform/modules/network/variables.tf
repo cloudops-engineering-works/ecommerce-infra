@@ -7,6 +7,11 @@ variable "project_name" {
 variable "vpc_cidr" {
   description = "CIDR block for the VPC"
   type        = string
+
+  validation {
+    condition     = can(cidrnetmask(var.vpc_cidr))
+    error_message = "The VPC CIDR must be a valid IPv4 CIDR block."
+  }
 }
 
 variable "availability_zones" {
@@ -33,6 +38,14 @@ variable "public_subnet_cidrs" {
     condition     = length(var.public_subnet_cidrs) == length(var.availability_zones)
     error_message = "The number of public subnet CIDRs must match the number of Availability Zones."
   }
+
+  validation {
+    condition = alltrue([
+      for cidr in var.public_subnet_cidrs :
+      can(cidrnetmask(cidr))
+    ])
+    error_message = "All public subnet CIDRs must be valid IPv4 CIDR blocks."
+  }
 }
 
 
@@ -45,6 +58,14 @@ variable "private_app_subnet_cidrs" {
     condition     = length(var.private_app_subnet_cidrs) == length(var.availability_zones)
     error_message = "The number of private application subnet CIDRs must match the number of Availability Zones."
   }
+
+  validation {
+    condition = alltrue([
+      for cidr in var.private_app_subnet_cidrs :
+      can(cidrnetmask(cidr))
+    ])
+    error_message = "All private application subnet CIDRs must be valid IPv4 CIDR blocks."
+  }
 }
 
 variable "private_db_subnet_cidrs" {
@@ -54,6 +75,14 @@ variable "private_db_subnet_cidrs" {
   validation {
     condition     = length(var.private_db_subnet_cidrs) == length(var.availability_zones)
     error_message = "The number of private database subnet CIDRs must match the number of Availability Zones."
+  }
+
+  validation {
+    condition = alltrue([
+      for cidr in var.private_db_subnet_cidrs :
+      can(cidrnetmask(cidr))
+    ])
+    error_message = "All private database subnet CIDRs must be valid IPv4 CIDR blocks."
   }
 }
 

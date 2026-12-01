@@ -35,3 +35,24 @@ module "security_groups" {
   project_name = "ecommerce"
   vpc_id       = module.network.vpc_id
 }
+
+
+
+
+
+module "compute" {
+  source = "../../modules/compute"
+
+  project_name = "ecommerce"
+
+  ami_id = var.kubernetes_ami_id
+
+  private_app_subnet_ids = module.network.private_app_subnet_ids
+
+  kubernetes_nodes_security_group_id = (
+    module.security_groups.kubernetes_nodes_security_group_id
+  )
+
+  control_plane_count = 3
+  worker_count        = 2
+}

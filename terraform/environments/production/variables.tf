@@ -4,3 +4,9 @@ variable "aws_region" {
   type        = string
   default     = "ap-south-1"
 }
+
+
+variable "kubernetes_ami_id" {
+  description = "AMI ID for Kubernetes EC2 instances"
+  type        = string
+}

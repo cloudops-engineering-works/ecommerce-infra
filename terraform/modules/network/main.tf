@@ -1,8 +1,30 @@
+locals {
+  all_subnet_cidrs = concat(
+    var.public_subnet_cidrs,
+    var.private_app_subnet_cidrs,
+    var.private_db_subnet_cidrs
+  )
+}
+
+
+
+
 
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
+
+  lifecycle {
+    precondition {
+      condition = (
+        length(distinct(local.all_subnet_cidrs)) ==
+        length(local.all_subnet_cidrs)
+      )
+
+      error_message = "Duplicate subnet CIDR blocks are not allowed."
+    }
+  }
 
   tags = {
     Name        = "${var.project_name}-vpc"
