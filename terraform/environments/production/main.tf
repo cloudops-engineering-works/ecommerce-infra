@@ -27,3 +27,11 @@ module "network" {
 
   enable_nat_gateway = true
 }
+
+
+module "security_groups" {
+  source = "../../modules/security-groups"
+
+  project_name = "ecommerce"
+  vpc_id       = module.network.vpc_id
+}
