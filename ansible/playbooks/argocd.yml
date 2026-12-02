@@ -1,0 +1,213 @@
+---
+- name: Install Argo CD with Helm and seed the GitOps root Application
+  hosts: cp1
+  become: true
+  gather_facts: false
+
+  vars:
+    argocd_chart_version: "10.20.2"
+
+    gitops_repo_url: "{{ lookup('env', 'GITOPS_REPO_URL') | default('https://github.com/cloudops-engineering-works/ecommerce-gitops.git', true) }}"
+    infra_repo_url: "{{ lookup('env', 'INFRA_REPO_URL') | default('https://github.com/cloudops-engineering-works/ecommerce-infra.git', true) }}"
+
+    gitops_repo_username: "{{ lookup('env', 'GITOPS_USERNAME') }}"
+    gitops_repo_token: "{{ lookup('env', 'GITOPS_TOKEN') }}"
+
+  tasks:
+    # --------------------------------------------------
+    # Install Helm
+    # --------------------------------------------------
+
+    - name: Install Helm from the Snap Store
+      community.general.snap:
+        name: helm
+        classic: true
+        state: present
+
+    # --------------------------------------------------
+    # Configure Kubernetes access
+    # --------------------------------------------------
+
+    - name: Export the Canonical Kubernetes kubeconfig for Helm
+      ansible.builtin.command:
+        argv:
+          - k8s
+          - config
+      register: argocd_admin_kubeconfig
+      changed_when: false
+      no_log: true
+
+    - name: Create root kubeconfig directory
+      ansible.builtin.file:
+        path: /root/.kube
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Store the admin kubeconfig for Helm
+      ansible.builtin.copy:
+        content: "{{ argocd_admin_kubeconfig.stdout }}"
+        dest: /root/.kube/config
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    # --------------------------------------------------
+    # Configure Argo CD Helm repository
+    # --------------------------------------------------
+
+    - name: Add the Argo Helm repository
+      ansible.builtin.command:
+        argv:
+          - helm
+          - repo
+          - add
+          - argo
+          - https://argoproj.github.io/argo-helm
+          - --force-update
+      changed_when: false
+
+    - name: Refresh Helm repository metadata
+      ansible.builtin.command:
+        argv:
+          - helm
+          - repo
+          - update
+          - argo
+      changed_when: false
+
+    # --------------------------------------------------
+    # Install Argo CD
+    # --------------------------------------------------
+
+    - name: Install or upgrade Argo CD using Helm
+      ansible.builtin.command:
+        argv:
+          - helm
+          - upgrade
+          - --install
+          - argo-cd
+          - argo/argo-cd
+          - --version
+          - "{{ argocd_chart_version }}"
+          - --namespace
+          - argocd
+          - --create-namespace
+          - --wait
+          - --timeout
+          - 10m
+      register: argocd_helm_result
+      changed_when: "'has been upgraded' in argocd_helm_result.stdout or 'has been installed' in argocd_helm_result.stdout"
+
+    # --------------------------------------------------
+    # Validate repository credentials
+    # --------------------------------------------------
+
+    - name: Ensure GitHub credentials are supplied together
+      ansible.builtin.assert:
+        that:
+          - (gitops_repo_username | length == 0) == (gitops_repo_token | length == 0)
+        fail_msg: >-
+          Set both GITOPS_USERNAME and GITOPS_TOKEN,
+          or leave both empty for public repositories.
+
+    # --------------------------------------------------
+    # Configure private Git repositories
+    # --------------------------------------------------
+
+    - name: Add private repository credentials to Argo CD
+      when: gitops_repo_token | length > 0
+      block:
+
+        - name: Render Argo CD repository credentials
+          ansible.builtin.template:
+            src: "{{ playbook_dir | dirname }}/templates/argocd-repository-secret.yaml.j2"
+            dest: "/tmp/argocd-repo-{{ item.name }}.yaml"
+            owner: root
+            group: root
+            mode: "0600"
+          vars:
+            repository_name: "{{ item.name }}"
+            repository_url: "{{ item.url }}"
+          loop:
+            - name: gitops
+              url: "{{ gitops_repo_url }}"
+            - name: infrastructure
+              url: "{{ infra_repo_url }}"
+          no_log: true
+
+        - name: Apply Argo CD repository credentials
+          ansible.builtin.command:
+            argv:
+              - k8s
+              - kubectl
+              - apply
+              - -f
+              - "/tmp/argocd-repo-{{ item }}.yaml"
+          loop:
+            - gitops
+            - infrastructure
+          changed_when: true
+          no_log: true
+
+      always:
+
+        - name: Remove temporary credential manifests
+          ansible.builtin.file:
+            path: "/tmp/argocd-repo-{{ item }}.yaml"
+            state: absent
+          loop:
+            - gitops
+            - infrastructure
+          no_log: true
+
+    # --------------------------------------------------
+    # Wait for Argo CD API server
+    # --------------------------------------------------
+
+    - name: Wait for the Argo CD API server
+      ansible.builtin.command:
+        argv:
+          - k8s
+          - kubectl
+          - wait
+          - --for=condition=Ready
+          - pods
+          - -l
+          - app.kubernetes.io/name=argocd-server
+          - --namespace
+          - argocd
+          - --timeout=10m
+      changed_when: false
+
+    # --------------------------------------------------
+    # Configure GitOps root Application
+    # --------------------------------------------------
+
+    - name: Render the GitOps root Application
+      ansible.builtin.template:
+        src: "{{ playbook_dir | dirname }}/templates/gitops-root-application.yaml.j2"
+        dest: /tmp/ecommerce-gitops-root-application.yaml
+        owner: root
+        group: root
+        mode: "0600"
+      vars:
+        gitops_url: "{{ gitops_repo_url }}"
+
+    - name: Apply the GitOps root Application
+      ansible.builtin.command:
+        argv:
+          - k8s
+          - kubectl
+          - apply
+          - -f
+          - /tmp/ecommerce-gitops-root-application.yaml
+      register: argocd_root_app_result
+      changed_when: "'created' in argocd_root_app_result.stdout or 'configured' in argocd_root_app_result.stdout"
+
+    - name: Remove the temporary root Application manifest
+      ansible.builtin.file:
+        path: /tmp/ecommerce-gitops-root-application.yaml
+        state: absent

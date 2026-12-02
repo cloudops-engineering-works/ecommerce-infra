@@ -1,0 +1,87 @@
+---
+- name: Bootstrap Canonical Kubernetes and create join tokens
+  hosts: cp1
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Bootstrap cluster and prepare join tokens
+      when: canonical_k8s_bootstrap_enabled | bool
+      block:
+        - name: Create Canonical Kubernetes configuration directory
+          ansible.builtin.file:
+            path: "{{ canonical_k8s_bootstrap_config_path | dirname }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0750"
+
+        - name: Create bootstrap marker directory
+          ansible.builtin.file:
+            path: /var/lib/canonical-k8s
+            state: directory
+            owner: root
+            group: root
+            mode: "0750"
+
+        - name: Deploy Canonical Kubernetes bootstrap configuration
+          ansible.builtin.template:
+            src: "{{ playbook_dir }}/../roles/canonical-k8s/templates/bootstrap-config.yaml.j2"
+            dest: "{{ canonical_k8s_bootstrap_config_path }}"
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: Check whether Ansible bootstrap marker exists
+          ansible.builtin.stat:
+            path: /var/lib/canonical-k8s/ansible-bootstrap-complete
+          register: canonical_k8s_bootstrap_marker
+
+        - name: Bootstrap the initial control plane
+          ansible.builtin.command:
+            argv:
+              - k8s
+              - bootstrap
+              - --name
+              - "{{ canonical_k8s_node_name }}"
+              - --file
+              - "{{ canonical_k8s_bootstrap_config_path }}"
+          changed_when: true
+          when: not canonical_k8s_bootstrap_marker.stat.exists
+
+        - name: Create bootstrap completion marker
+          ansible.builtin.file:
+            path: /var/lib/canonical-k8s/ansible-bootstrap-complete
+            state: touch
+            owner: root
+            group: root
+            mode: "0600"
+          when: not canonical_k8s_bootstrap_marker.stat.exists
+
+        - name: Wait for Canonical Kubernetes control plane and CNI readiness
+          ansible.builtin.command:
+            argv:
+              - k8s
+              - status
+              - --wait-ready
+              - --timeout
+              - 10m
+          changed_when: false
+
+        - name: Generate short-lived join tokens for the other nodes
+          ansible.builtin.command:
+            argv: >-
+              {{ ['k8s', 'get-join-token', hostvars[item].canonical_k8s_node_name, '--expires-in', '15m']
+                 + (['--worker'] if hostvars[item].node_role == 'worker' else []) }}
+          loop: "{{ groups['control_plane'] | difference(['cp1']) + groups['workers'] }}"
+          register: canonical_k8s_join_token_results
+          changed_when: false
+          no_log: true
+
+        - name: Keep join tokens in controller memory only
+          ansible.builtin.set_fact:
+            canonical_k8s_join_tokens: >-
+              {{ dict(canonical_k8s_join_token_results.results
+                 | map(attribute='item')
+                 | zip(canonical_k8s_join_token_results.results | map(attribute='stdout'))) }}
+          no_log: true

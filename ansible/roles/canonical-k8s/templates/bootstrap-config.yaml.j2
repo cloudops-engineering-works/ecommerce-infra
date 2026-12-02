@@ -1,0 +1,24 @@
+---
+cluster-config:
+  network:
+    enabled: true
+
+  dns:
+    enabled: true
+
+  ingress:
+    enabled: true
+
+  local-storage:
+    enabled: true
+
+  metrics-server:
+    enabled: true
+
+control-plane-taints:
+{% for taint in canonical_k8s_control_plane_taints %}
+  - "{{ taint }}"
+{% endfor %}
+
+pod-cidr: "{{ canonical_k8s_pod_cidr }}"
+service-cidr: "{{ canonical_k8s_service_cidr }}"

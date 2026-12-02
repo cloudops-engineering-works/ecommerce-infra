@@ -1,0 +1,29 @@
+---
+# Kubernetes cluster
+kubernetes_cluster_name: ecommerce-production
+
+# Expected cluster topology
+canonical_k8s_expected_control_planes: 3
+canonical_k8s_expected_workers: 2
+
+# Ansible connection
+ansible_connection: ssh
+
+# Canonical Kubernetes
+canonical_k8s_channel: "1.36-classic/stable"
+
+# Privilege escalation
+ansible_become: true
+ansible_become_method: sudo
+
+# Kubernetes networking
+canonical_k8s_pod_cidr: "10.1.0.0/16"
+canonical_k8s_service_cidr: "10.152.183.0/24"
+
+# Control-plane scheduling
+canonical_k8s_control_plane_taints:
+  - "node-role.kubernetes.io/control-plane:NoSchedule"
+
+# Cluster bootstrap: explicit opt-in
+canonical_k8s_bootstrap_enabled: false
+canonical_k8s_bootstrap_config_path: /etc/kubernetes/bootstrap-config.yaml

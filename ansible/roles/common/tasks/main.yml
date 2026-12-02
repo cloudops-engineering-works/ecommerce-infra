@@ -1,0 +1,21 @@
+---
+- name: Verify supported operating system
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution == "Ubuntu"
+      - ansible_distribution_version is version("22.04", ">=")
+    fail_msg: "Canonical Kubernetes requires Ubuntu 22.04 or later."
+
+- name: Update APT package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install common system dependencies
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - snapd
+      - python3-apt
+    state: present
