@@ -115,3 +115,22 @@ module "database" {
   private_db_subnet_ids      = module.network.private_db_subnet_ids
   database_security_group_id = module.security_groups.database_security_group_id
 }
+
+
+# Public entry point: ALB with HTTPS, wildcard certificate and Cloudflare DNS
+module "alb" {
+  source = "../../modules/alb"
+
+  project_name = "ecommerce"
+
+  vpc_id                = module.network.vpc_id
+  public_subnet_ids     = module.network.public_subnet_ids
+  alb_security_group_id = module.security_groups.alb_security_group_id
+
+  worker_instance_ids = module.compute.worker_instance_ids
+  ingress_node_port   = var.ingress_node_port
+
+  domain_name        = var.domain_name
+  subdomains         = var.subdomains
+  cloudflare_proxied = var.cloudflare_proxied
+}

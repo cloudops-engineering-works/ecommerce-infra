@@ -27,3 +27,20 @@ variable "ingress_node_port" {
   type        = number
   default     = 30080
 }
+
+variable "domain_name" {
+  description = "Your domain, managed in Cloudflare (for example example.com)"
+  type        = string
+}
+
+variable "subdomains" {
+  description = "First-level subdomains pointed at the ALB"
+  type        = list(string)
+  default     = ["shop", "shop-staging", "argocd", "grafana"]
+}
+
+variable "cloudflare_proxied" {
+  description = "Send visitors through Cloudflare's proxy (requires SSL/TLS mode Full (strict) on the zone)"
+  type        = bool
+  default     = true
+}

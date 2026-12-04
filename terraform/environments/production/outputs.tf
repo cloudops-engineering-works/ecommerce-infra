@@ -47,3 +47,13 @@ output "postgres_primary_private_ip" {
   description = "Private IP of the PostgreSQL primary: the backend's DB_HOST"
   value       = module.database.primary_private_ip
 }
+
+output "alb_dns_name" {
+  description = "AWS DNS name of the ALB (the Cloudflare records point here)"
+  value       = module.alb.alb_dns_name
+}
+
+output "site_urls" {
+  description = "Public URLs pointed at the ALB"
+  value       = [for hostname in module.alb.hostnames : "https://${hostname}"]
+}
