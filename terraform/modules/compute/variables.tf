@@ -8,6 +8,11 @@ variable "ami_id" {
   type        = string
 }
 
+variable "key_name" {
+  description = "Name of the EC2 key pair Ansible uses (over SSM)"
+  type        = string
+}
+
 variable "control_plane_instance_type" {
   description = "EC2 instance type for Kubernetes control-plane nodes"
   type        = string

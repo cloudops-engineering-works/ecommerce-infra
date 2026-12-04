@@ -1,3 +1,37 @@
+# Latest Ubuntu 24.04 LTS AMI published by Canonical. Canonical Kubernetes
+# needs Ubuntu, and Ubuntu AMIs come with the SSM agent preinstalled.
+data "aws_ami" "ubuntu" {
+  most_recent = true
+  owners      = ["099720109477"] # Canonical
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+}
+
+locals {
+  ami_id = coalesce(var.ami_id, data.aws_ami.ubuntu.id)
+}
+
+# Ansible connects with this key over SSH tunnelled through SSM: port 22 stays
+# closed in every security group
+resource "aws_key_pair" "ansible" {
+  key_name   = "ecommerce-ansible"
+  public_key = var.ssh_public_key
+
+  tags = {
+    Name        = "ecommerce-ansible"
+    Environment = "production"
+    ManagedBy   = "Terraform"
+  }
+}
+
 module "network" {
   source = "../../modules/network"
 
@@ -53,7 +87,8 @@ module "compute" {
 
   project_name = "ecommerce"
 
-  ami_id = var.kubernetes_ami_id
+  ami_id   = local.ami_id
+  key_name = aws_key_pair.ansible.key_name
 
   private_app_subnet_ids = module.network.private_app_subnet_ids
 

@@ -13,6 +13,7 @@ resource "aws_instance" "control_plane" {
 
   ami           = var.ami_id
   instance_type = var.control_plane_instance_type
+  key_name      = var.key_name
 
   subnet_id = var.private_app_subnet_ids[
     count.index % length(var.private_app_subnet_ids)
@@ -36,6 +37,11 @@ resource "aws_instance" "control_plane" {
     http_tokens   = "required"
   }
 
+  # A newer Ubuntu AMI must not replace a running node
+  lifecycle {
+    ignore_changes = [ami]
+  }
+
   tags = merge(local.common_tags, {
     Name = "${var.project_name}-control-plane-${count.index + 1}"
     Role = "control-plane"
@@ -50,6 +56,7 @@ resource "aws_instance" "worker" {
 
   ami           = var.ami_id
   instance_type = var.worker_instance_type
+  key_name      = var.key_name
 
   subnet_id = var.private_app_subnet_ids[
     count.index % length(var.private_app_subnet_ids)
@@ -71,6 +78,11 @@ resource "aws_instance" "worker" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
+  }
+
+  # A newer Ubuntu AMI must not replace a running node
+  lifecycle {
+    ignore_changes = [ami]
   }
 
   tags = merge(local.common_tags, {

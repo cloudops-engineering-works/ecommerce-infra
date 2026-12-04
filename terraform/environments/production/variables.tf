@@ -6,9 +6,20 @@ variable "aws_region" {
 }
 
 
-variable "kubernetes_ami_id" {
-  description = "AMI ID for Kubernetes EC2 instances"
+variable "ami_id" {
+  description = "AMI for all EC2 instances. Leave null to use the latest Ubuntu 24.04 LTS AMI from Canonical"
   type        = string
+  default     = null
+}
+
+variable "ssh_public_key" {
+  description = "Public SSH key Ansible logs in with, through SSM (for example the contents of ~/.ssh/ecommerce-ansible.pub)"
+  type        = string
+
+  validation {
+    condition     = can(regex("^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) ", var.ssh_public_key))
+    error_message = "ssh_public_key must be an OpenSSH public key, starting with ssh-ed25519, ssh-rsa or ecdsa-sha2-nistp256."
+  }
 }
 
 variable "ingress_node_port" {
