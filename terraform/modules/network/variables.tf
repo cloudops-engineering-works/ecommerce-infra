@@ -91,3 +91,14 @@ variable "enable_nat_gateway" {
   type        = bool
   default     = true
 }
+
+variable "enable_database_internet_access" {
+  description = "Whether the database subnets route outbound traffic through the NAT Gateway (needed to install packages and reach SSM)"
+  type        = bool
+  default     = true
+}
+
+variable "aws_region" {
+  description = "AWS region of the VPC, used for the S3 gateway endpoint"
+  type        = string
+}

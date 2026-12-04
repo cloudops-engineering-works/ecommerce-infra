@@ -33,3 +33,9 @@ output "nat_gateway_id" {
   description = "ID of the NAT Gateway"
   value       = try(aws_nat_gateway.main[0].id, null)
 }
+
+# S3 gateway endpoint ID
+output "s3_endpoint_id" {
+  description = "ID of the S3 gateway endpoint"
+  value       = aws_vpc_endpoint.s3.id
+}

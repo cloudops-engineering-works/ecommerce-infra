@@ -228,3 +228,38 @@ resource "aws_route_table_association" "private_db" {
   subnet_id      = aws_subnet.private_db[count.index].id
   route_table_id = aws_route_table.private_db[count.index].id
 }
+
+# The self-managed database servers need outbound access to install Postgres
+# and to reach SSM. Through the NAT gateway they can call out, but nothing on
+# the internet can connect to them.
+resource "aws_route" "private_db_nat" {
+  count = (
+    var.enable_nat_gateway && var.enable_database_internet_access
+    ? length(var.availability_zones)
+    : 0
+  )
+
+  route_table_id         = aws_route_table.private_db[count.index].id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.main[0].id
+}
+
+# Free gateway endpoint: traffic from the private subnets to S3 in this region
+# (for example SSM agent updates) skips the NAT gateway, which charges for
+# every GB it processes
+resource "aws_vpc_endpoint" "s3" {
+  vpc_id            = aws_vpc.main.id
+  service_name      = "com.amazonaws.${var.aws_region}.s3"
+  vpc_endpoint_type = "Gateway"
+
+  route_table_ids = concat(
+    aws_route_table.private_app[*].id,
+    aws_route_table.private_db[*].id
+  )
+
+  tags = {
+    Name        = "${var.project_name}-s3-endpoint"
+    Environment = "production"
+    ManagedBy   = "Terraform"
+  }
+}
