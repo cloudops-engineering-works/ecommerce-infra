@@ -4,7 +4,7 @@ kubernetes_cluster_name: ecommerce-production
 
 # Expected cluster topology
 canonical_k8s_expected_control_planes: 3
-canonical_k8s_expected_workers: 2
+canonical_k8s_expected_workers: 3
 
 # Ansible connection
 ansible_connection: ssh

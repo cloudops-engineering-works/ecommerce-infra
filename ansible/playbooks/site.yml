@@ -81,7 +81,7 @@
             fail_msg: >-
               Kubernetes node registration does not match the expected
               inventory. Check the cluster node list and joining tasks.
-            success_msg: All five expected Kubernetes nodes are registered.
+            success_msg: All expected Kubernetes nodes are registered.
 
         - name: Wait for every Kubernetes node to become Ready
           ansible.builtin.command:
