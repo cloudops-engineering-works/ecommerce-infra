@@ -1,0 +1,51 @@
+---
+# PostgreSQL on the two database servers: primary with replica.
+# Needs the credential files from scripts/create-secrets.sh --generate-only.
+#
+#   cd ansible && ansible-playbook playbooks/postgres.yml
+
+# Runs on this machine, once, before anything touches the servers.
+- name: Check the generated credentials exist
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    postgres_environments: "{{ hostvars[groups['database'][0]].postgres_environments }}"
+    postgres_credentials_dir: "{{ hostvars[groups['database'][0]].postgres_credentials_dir }}"
+
+  tasks:
+    - name: Look for the credential files
+      ansible.builtin.stat:
+        path: "{{ postgres_credentials_dir }}/{{ item }}.env"
+      loop: "{{ postgres_environments + ['postgres'] }}"
+      register: postgres_credential_files
+
+    - name: Stop early when a credential file is missing
+      ansible.builtin.assert:
+        that: postgres_credential_files.results | map(attribute='stat.exists') | list is all
+        fail_msg: >-
+          Credential files are missing in {{ postgres_credentials_dir }}.
+          Run scripts/create-secrets.sh --generate-only first.
+
+- name: Install and configure PostgreSQL on both servers
+  hosts: database
+  become: true
+  gather_facts: true
+
+  roles:
+    - postgres
+
+# Separate play: it starts only after the first play has finished on every
+# host, so the primary is ready before the replica copies it.
+- name: Clone the primary onto the replica
+  hosts: database
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Set up streaming replication
+      ansible.builtin.include_role:
+        name: postgres
+        tasks_from: replica.yml
+      when: postgres_role == 'replica'

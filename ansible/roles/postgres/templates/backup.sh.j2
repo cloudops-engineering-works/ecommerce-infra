@@ -1,0 +1,8 @@
+#!/bin/sh
+# Managed by Ansible. Dumps every application database, keeps {{ postgres_backup_retention_days }} days.
+set -eu
+stamp=$(date +%Y%m%d-%H%M%S)
+{% for env in postgres_environments %}
+pg_dump --format=custom --file="{{ postgres_backup_dir }}/ecommerce_{{ env }}-${stamp}.dump" ecommerce_{{ env }}
+{% endfor %}
+find "{{ postgres_backup_dir }}" -name '*.dump' -mtime +{{ postgres_backup_retention_days }} -delete

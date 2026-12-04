@@ -1,0 +1,65 @@
+---
+- name: Create the replication user
+  community.postgresql.postgresql_user:
+    name: "{{ postgres_replication_user }}"
+    password: "{{ lookup('ansible.builtin.ini', 'REPLICATION_PASSWORD type=properties file=' ~ postgres_credentials_dir ~ '/postgres.env') }}"
+    role_attr_flags: REPLICATION,LOGIN
+    encrypted: true
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Create one application user per environment
+  community.postgresql.postgresql_user:
+    name: "ecommerce_{{ item }}"
+    password: "{{ lookup('ansible.builtin.ini', 'DB_PASSWORD type=properties file=' ~ postgres_credentials_dir ~ '/' ~ item ~ '.env') }}"
+    encrypted: true
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_environments }}"
+  no_log: true
+
+- name: Create one database per environment, owned by its user
+  community.postgresql.postgresql_db:
+    name: "ecommerce_{{ item }}"
+    owner: "ecommerce_{{ item }}"
+    encoding: UTF8
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_environments }}"
+
+- name: Stop other users from connecting to the application databases
+  community.postgresql.postgresql_privs:
+    login_db: "ecommerce_{{ item }}"
+    type: database
+    objs: "ecommerce_{{ item }}"
+    privs: CONNECT
+    roles: PUBLIC
+    state: absent
+  become: true
+  become_user: postgres
+  loop: "{{ postgres_environments }}"
+
+- name: Create the backup directory
+  ansible.builtin.file:
+    path: "{{ postgres_backup_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+
+- name: Install the backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: /usr/local/sbin/postgres-backup.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Run the backup every night
+  ansible.builtin.cron:
+    name: postgres nightly dump
+    user: postgres
+    minute: "30"
+    hour: "2"
+    job: /usr/local/sbin/postgres-backup.sh
