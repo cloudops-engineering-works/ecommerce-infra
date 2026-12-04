@@ -6,15 +6,19 @@
 # a Secret that already exists is left alone, so passwords never change by
 # accident. Nothing here is written to Git.
 #
-# Needs: kubectl pointing at the cluster, terraform state for the DB address.
+# Two steps, because the database comes before the cluster:
+#   ./scripts/create-secrets.sh --generate-only
+#       Only writes the passwords to ~/.ecommerce-secrets/ (mode 0600).
+#       Run it first; the PostgreSQL playbook reads those files.
 #   KUBECONFIG=~/.kube/ecommerce ./scripts/create-secrets.sh
-#
-# The generated database passwords are also saved to a 0600 file under
-# ~/.ecommerce-secrets/ so the PostgreSQL setup can create matching users.
+#       Also creates the Kubernetes Secrets (needs kubectl and the
+#       terraform state for the database address).
 set -euo pipefail
 
+GENERATE_ONLY=false
+[ "${1:-}" = "--generate-only" ] && GENERATE_ONLY=true
+
 TF_DIR="$(cd "$(dirname "$0")/../terraform/environments/production" && pwd)"
-DB_HOST="$(terraform -chdir="$TF_DIR" output -raw postgres_primary_private_ip)"
 STATE_DIR="${HOME}/.ecommerce-secrets"
 SUPERADMIN_USERNAME="${SUPERADMIN_USERNAME:-superadmin}"
 
@@ -23,8 +27,15 @@ mkdir -p "$STATE_DIR"
 
 rand() { openssl rand -base64 36 | tr -d '/+=\n' | cut -c1-32; }
 
+if [ ! -f "$STATE_DIR/postgres.env" ]; then
+  echo "REPLICATION_PASSWORD=$(rand)" > "$STATE_DIR/postgres.env"
+fi
+
+if [ "$GENERATE_ONLY" = false ]; then
+  DB_HOST="$(terraform -chdir="$TF_DIR" output -raw postgres_primary_private_ip)"
+fi
+
 for env in staging production; do
-  kubectl get namespace "$env" >/dev/null 2>&1 || kubectl create namespace "$env"
   creds="$STATE_DIR/$env.env"
 
   if [ ! -f "$creds" ]; then
@@ -35,8 +46,10 @@ for env in staging production; do
       echo "REVALIDATION_SECRET=$(rand)"
     } > "$creds"
   fi
+  [ "$GENERATE_ONLY" = true ] && continue
   # shellcheck disable=SC1090
   . "$creds"
+  kubectl get namespace "$env" >/dev/null 2>&1 || kubectl create namespace "$env"
 
   if kubectl -n "$env" get secret ecommerce-backend-secrets >/dev/null 2>&1; then
     echo "[$env] ecommerce-backend-secrets exists, skipping"
@@ -61,4 +74,4 @@ for env in staging production; do
   fi
 done
 
-echo "Done. Credentials for the database setup are in $STATE_DIR"
+echo "Done. Credentials are in $STATE_DIR"
