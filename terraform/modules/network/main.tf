@@ -34,6 +34,18 @@ resource "aws_vpc" "main" {
   }
 }
 
+# Adopts the VPC's default security group and leaves it with no rules, so
+# anything launched without an explicit group cannot send or receive traffic.
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-default-sg-locked"
+    Environment = "production"
+    Project     = var.project_name
+    ManagedBy   = "Terraform"
+  }
+}
 
 
 resource "aws_internet_gateway" "main" {
