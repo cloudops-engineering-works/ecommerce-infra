@@ -5,24 +5,30 @@ module "network" {
 
   vpc_cidr = "10.0.0.0/16"
 
+  # Three AZs, so each of the three control-plane nodes gets its own: losing
+  # any one AZ still leaves two of three, a majority, and the cluster keeps working
   availability_zones = [
     "ap-south-1a",
-    "ap-south-1b"
+    "ap-south-1b",
+    "ap-south-1c"
   ]
 
   public_subnet_cidrs = [
     "10.0.1.0/24",
-    "10.0.2.0/24"
+    "10.0.2.0/24",
+    "10.0.3.0/24"
   ]
 
   private_app_subnet_cidrs = [
     "10.0.11.0/24",
-    "10.0.12.0/24"
+    "10.0.12.0/24",
+    "10.0.13.0/24"
   ]
 
   private_db_subnet_cidrs = [
     "10.0.21.0/24",
-    "10.0.22.0/24"
+    "10.0.22.0/24",
+    "10.0.23.0/24"
   ]
 
   enable_nat_gateway = true
@@ -53,6 +59,8 @@ module "compute" {
     module.security_groups.kubernetes_nodes_security_group_id
   )
 
+  # One control-plane node and one worker in each AZ. Control-plane nodes run
+  # no apps; the ALB sends traffic to the three workers
   control_plane_count = 3
-  worker_count        = 2
+  worker_count        = 3
 }

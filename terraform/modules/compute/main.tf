@@ -3,12 +3,10 @@ locals {
     Environment = "production"
     Project     = var.project_name
     ManagedBy   = "Terraform"
-
   }
-  control_plane_subnet_indices = [0, 1, 0]
 }
 
-# Kubernetes Control Plane Instances
+# Kubernetes Control Plane Instances, one per subnet (and so one per AZ)
 resource "aws_instance" "control_plane" {
   iam_instance_profile = aws_iam_instance_profile.kubernetes_nodes.name
   count                = var.control_plane_count
@@ -17,7 +15,7 @@ resource "aws_instance" "control_plane" {
   instance_type = var.control_plane_instance_type
 
   subnet_id = var.private_app_subnet_ids[
-    local.control_plane_subnet_indices[count.index]
+    count.index % length(var.private_app_subnet_ids)
   ]
 
   vpc_security_group_ids = [

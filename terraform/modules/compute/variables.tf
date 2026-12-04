@@ -34,11 +34,11 @@ variable "control_plane_count" {
 variable "worker_count" {
   description = "Number of Kubernetes worker nodes"
   type        = number
-  default     = 2
+  default     = 3
 
   validation {
-    condition     = var.worker_count >= 2
-    error_message = "At least two worker nodes are required, one per Availability Zone."
+    condition     = var.worker_count >= 3
+    error_message = "At least three worker nodes are required, one per Availability Zone, so every AZ serves traffic."
   }
 }
 
@@ -47,8 +47,8 @@ variable "private_app_subnet_ids" {
   type        = list(string)
 
   validation {
-    condition     = length(var.private_app_subnet_ids) >= 2
-    error_message = "At least two private application subnets are required."
+    condition     = length(var.private_app_subnet_ids) >= 3
+    error_message = "Three private application subnets (one per AZ) are required, so each control-plane node gets its own AZ."
   }
 }
 
