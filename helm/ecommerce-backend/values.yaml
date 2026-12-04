@@ -38,3 +38,14 @@ podAnnotations: {}
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# Routing rule read by the ingress controller (Traefik). Enable it per
+# environment in ecommerce-gitops and set the real hostname there.
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+  annotations: {}
+  paths:
+    - path: /
+      pathType: Prefix
