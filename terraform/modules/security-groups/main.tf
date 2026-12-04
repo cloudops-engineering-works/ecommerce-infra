@@ -1,8 +1,10 @@
+# All rules for these groups are separate aws_vpc_security_group_*_rule
+# resources. Inline ingress/egress arguments (even an empty egress = []) must
+# not be mixed with them: Terraform would keep removing the separate rules.
 resource "aws_security_group" "alb" {
   name        = "${var.project_name}-alb-sg"
   description = "Security group for the public Application Load Balancer"
   vpc_id      = var.vpc_id
-  egress      = []
 
   tags = {
     Name        = "${var.project_name}-alb-sg"
