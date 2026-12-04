@@ -101,3 +101,17 @@ module "compute" {
   control_plane_count = 3
   worker_count        = 3
 }
+
+
+# Self-managed PostgreSQL: primary and replica in the private database subnets
+module "database" {
+  source = "../../modules/database"
+
+  project_name = "ecommerce"
+
+  ami_id   = local.ami_id
+  key_name = aws_key_pair.ansible.key_name
+
+  private_db_subnet_ids      = module.network.private_db_subnet_ids
+  database_security_group_id = module.security_groups.database_security_group_id
+}
