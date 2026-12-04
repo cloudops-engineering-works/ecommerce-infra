@@ -79,3 +79,14 @@ resource "aws_vpc_security_group_ingress_rule" "nodes_internal" {
   referenced_security_group_id = aws_security_group.kubernetes_nodes.id
   ip_protocol                  = "-1"
 }
+
+# Terraform removes AWS's default "allow all outbound" rule from every security
+# group it creates, so without this rule the nodes could not reach each other,
+# the NAT gateway (packages, snaps, container images) or SSM.
+resource "aws_vpc_security_group_egress_rule" "nodes_all" {
+  security_group_id = aws_security_group.kubernetes_nodes.id
+
+  description = "Allow all outbound traffic from Kubernetes nodes"
+  cidr_ipv4   = "0.0.0.0/0"
+  ip_protocol = "-1"
+}
