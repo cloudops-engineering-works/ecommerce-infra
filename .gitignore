@@ -31,3 +31,6 @@ ansible/inventory.ini
 
 # Ansible secrets, plaintext local overrides (restored)
 ansible/group_vars/secrets.yml
+
+# Ansible inventory written by Terraform (terraform/environments/production/inventory.tf)
+ansible/inventories/production/hosts.yml

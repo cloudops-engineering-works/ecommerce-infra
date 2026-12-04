@@ -44,3 +44,9 @@ variable "cloudflare_proxied" {
   type        = bool
   default     = true
 }
+
+variable "ssh_private_key_path" {
+  description = "Path on your machine to the private key matching ssh_public_key, written into the Ansible inventory"
+  type        = string
+  default     = "~/.ssh/ecommerce-ansible"
+}

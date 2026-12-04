@@ -57,3 +57,8 @@ output "site_urls" {
   description = "Public URLs pointed at the ALB"
   value       = [for hostname in module.alb.hostnames : "https://${hostname}"]
 }
+
+output "ansible_inventory_path" {
+  description = "Ansible inventory written by Terraform"
+  value       = abspath(local_file.ansible_inventory.filename)
+}
