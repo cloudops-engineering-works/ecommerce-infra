@@ -41,7 +41,9 @@ needed when package permissions are configured.
 
 ## Repository layout
 
-- `terraform/`: AWS VPC, subnets, security groups, and private Kubernetes nodes.
+- `terraform/`: AWS network across three AZs, Kubernetes and PostgreSQL
+  instances, ALB with HTTPS, Cloudflare DNS and S3 state (see
+  [`terraform/README.md`](terraform/README.md)).
 - `ansible/`: Canonical Kubernetes setup and Argo CD installation/bootstrap.
 - `helm/ecommerce-backend/` and `helm/ecommerce-frontend/`: application charts.
 - `helm/monitoring/`: umbrella chart for Prometheus/Grafana, Loki, and Alloy.
@@ -54,11 +56,13 @@ values in Git.
 
 ## Requirements
 
-- Terraform >= 1.9, AWS provider 6.x, AWS credentials with infrastructure
-  permissions, and a valid Ubuntu 22.04+ AMI ID for the selected region.
-- Ansible Core, the `amazon.aws` and `community.general` collections, AWS CLI,
-  and AWS Systems Manager Session Manager Plugin on the Ansible controller.
-  An S3 bucket for SSM file transfers is also required.
+- Terraform >= 1.11, AWS provider 6.x, AWS credentials with infrastructure
+  permissions, your domain on Cloudflare and a Cloudflare API token (Zone Read,
+  DNS Edit). The Ubuntu 24.04 AMI is looked up automatically.
+- Ansible Core and the `community.general` collection, the AWS CLI and the AWS
+  Systems Manager Session Manager plugin on the Ansible controller, and the SSH
+  key described in `terraform/README.md`. Ansible uses SSH tunnelled through
+  SSM, so no S3 bucket is needed.
 - Helm 3 for local chart lint/template commands. Argo CD renders Helm charts;
   it owns deployment lifecycle.
 - GitHub access to the three repositories and GHCR package access for the
@@ -66,48 +70,46 @@ values in Git.
 
 ## Build the infrastructure
 
+The full runbook (state bucket, settings, apply, cost and cleanup) is in
+[`terraform/README.md`](terraform/README.md). In short:
+
 ```bash
-cd terraform/environments/production
-terraform init
+cd terraform/bootstrap
+terraform init && terraform apply          # S3 bucket for the state, once
+terraform output -raw backend_config > ../environments/production/backend.hcl
+
+cd ../environments/production
+cp terraform.tfvars.example terraform.tfvars   # domain_name, ssh_public_key
+export CLOUDFLARE_API_TOKEN=...
+terraform init -backend-config=backend.hcl
 terraform fmt -check -recursive ../..
 terraform validate
-terraform plan -var='kubernetes_ami_id=ami-REPLACE_WITH_UBUNTU_AMI'
+terraform plan
 ```
 
-The production network currently spans `ap-south-1a` and `ap-south-1b`, with a
-single NAT Gateway for cost control. That gateway is an availability and
-cross-AZ traffic dependency. The Terraform files do not apply changes; inspect
-the plan and run `terraform apply` yourself when ready. Terraform state must be
-stored remotely with locking and encryption before team use.
+The production network spans `ap-south-1a`, `ap-south-1b` and `ap-south-1c`,
+with one control-plane node and one worker in each AZ, a self-managed
+PostgreSQL primary and replica in the private database subnets, and a single
+NAT Gateway for cost control. State is stored in S3 with versioning,
+encryption and locking. Inspect the plan and run `terraform apply` yourself
+when ready.
 
-After apply, obtain private IPs and instance IDs from Terraform outputs (or the
-AWS Console). Ensure the controller reaches private nodes through SSM; the nodes
-have no public IPs. The security groups are intentionally private and do not
-expose a public Kubernetes API endpoint.
-
-From the production Terraform directory, the instance IDs can be exported into
-the Ansible inventory environment with:
-
-```bash
-export K8S_CP1_INSTANCE_ID="$(terraform output -json control_plane_instance_ids | jq -r '.[0]')"
-export K8S_CP2_INSTANCE_ID="$(terraform output -json control_plane_instance_ids | jq -r '.[1]')"
-export K8S_CP3_INSTANCE_ID="$(terraform output -json control_plane_instance_ids | jq -r '.[2]')"
-export K8S_WORKER1_INSTANCE_ID="$(terraform output -json worker_instance_ids | jq -r '.[0]')"
-export K8S_WORKER2_INSTANCE_ID="$(terraform output -json worker_instance_ids | jq -r '.[1]')"
-```
+`terraform apply` also writes the Ansible inventory,
+`ansible/inventories/production/hosts.yml`, with every instance ID, so nothing
+has to be copied from the outputs by hand. The nodes have no public IPs and
+the security groups do not expose the Kubernetes API.
 
 ## Configure Ansible and Canonical Kubernetes
 
-1. Export the instance IDs from Terraform outputs as `K8S_CP1_INSTANCE_ID`,
-   `K8S_CP2_INSTANCE_ID`, `K8S_CP3_INSTANCE_ID`, `K8S_WORKER1_INSTANCE_ID`, and
-   `K8S_WORKER2_INSTANCE_ID`. The inventory resolves those values at runtime.
-2. Set `ANSIBLE_SSM_BUCKET` to an existing S3 bucket in the same region and
-   `AWS_REGION` to `ap-south-1` (or the region used by Terraform). The operator's
-   AWS identity needs SSM and bucket access. No public SSH rule is required.
+1. Run `terraform apply` first: it writes the inventory with each instance's
+   ID. Ansible connects with SSH tunnelled through an SSM session, using the
+   key set in `ssh_private_key_path`. No public SSH rule is required.
+2. Log the AWS CLI in to the same account and region (`ap-south-1`). The
+   operator's AWS identity needs permission to start SSM sessions.
 3. Install collections with `ansible-galaxy collection install -r
    ansible/requirements.yml` and set `ANSIBLE_CONFIG=ansible/ansible.cfg`.
 4. Run `ansible-playbook ansible/playbooks/site.yml` from the repository root.
-   The playbook uses the SSM connection plugin for nodes in private subnets.
+   The inventory routes SSH through SSM for nodes in private subnets.
 5. Confirm node readiness with `ansible-playbook
    ansible/playbooks/site.yml --tags verify`.
 
@@ -161,7 +163,8 @@ before upgrading.
   SHA-based image tags. GitOps remains the deployment source of truth; CI only
   commits the new image tag to the appropriate values file.
 - Private EC2 nodes cannot be used as direct SSH targets from a laptop. The
-  inventory therefore uses AWS SSM instead of opening SSH to the internet.
+  Terraform-generated inventory therefore tunnels SSH through AWS SSM instead
+  of opening SSH to the internet.
 - The first configuration only installed the `k8s` snap; that alone did not
   create a cluster. The playbook now bootstraps the first control plane and
   joins the remaining nodes with time-limited tokens.
@@ -173,10 +176,12 @@ before upgrading.
 ## Important operational limits
 
 The Terraform topology is a practical learning environment, not a complete
-production landing zone. It currently uses one NAT Gateway, no managed state
-backend, no automated Terraform deployment, and placeholder DNS names in the
-GitOps values. The private node subnets also need an external AWS load balancer
-or an approved network path before public clients can reach the Cilium ingress
-controller. Configure domain names, TLS, external database/secrets, backups,
-and monitoring retention for a real deployment. Apply costs are incurred by
-NAT Gateways, EC2 instances, EBS volumes, and data transfer.
+production landing zone. It uses one NAT Gateway (in `ap-south-1a`) to save
+cost, Terraform runs from a workstation rather than a pipeline, and PostgreSQL
+runs on two self-managed EC2 instances with manual failover and its data on
+the root volume. The ALB, TLS certificate and Cloudflare DNS records are
+created by Terraform; the ALB targets stay unhealthy until the ingress
+controller listens on NodePort 30080, and the GitOps values still use
+placeholder DNS names. Configure backups and monitoring retention for a real
+deployment. NAT Gateway, EC2, EBS, the ALB and data transfer all cost money:
+see `terraform/README.md` for estimates, and destroy the stack when not in use.
