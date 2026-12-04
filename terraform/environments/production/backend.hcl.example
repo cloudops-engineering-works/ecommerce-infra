@@ -1,0 +1,8 @@
+# Copy to backend.hcl (ignored by git) and fill in the bucket name that
+# `terraform output backend_config` prints in terraform/bootstrap.
+# Then: terraform init -backend-config=backend.hcl
+bucket       = "ecommerce-tfstate-<your-aws-account-id>"
+key          = "production/terraform.tfstate"
+region       = "ap-south-1"
+use_lockfile = true # S3 native state locking: no DynamoDB table needed
+encrypt      = true

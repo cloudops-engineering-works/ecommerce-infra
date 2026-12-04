@@ -1,6 +1,12 @@
 
 terraform {
-  required_version = ">= 1.9.0"
+  # 1.11 or later for S3 native state locking (use_lockfile)
+  required_version = ">= 1.11.0"
+
+  # State lives in the S3 bucket that terraform/bootstrap creates. The bucket
+  # name contains the AWS account ID, so it comes from backend.hcl:
+  #   terraform init -backend-config=backend.hcl
+  backend "s3" {}
 
   required_providers {
     aws = {
