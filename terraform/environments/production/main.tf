@@ -39,8 +39,9 @@ module "network" {
 module "security_groups" {
   source = "../../modules/security-groups"
 
-  project_name = "ecommerce"
-  vpc_id       = module.network.vpc_id
+  project_name      = "ecommerce"
+  vpc_id            = module.network.vpc_id
+  ingress_node_port = var.ingress_node_port
 }
 
 

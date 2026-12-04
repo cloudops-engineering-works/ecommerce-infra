@@ -25,24 +25,19 @@ variable "allowed_http_cidrs" {
   }
 }
 
-variable "kubernetes_nodeport_range" {
-  description = "Kubernetes NodePort range"
-  type = object({
-    from = number
-    to   = number
-  })
-
-  default = {
-    from = 30000
-    to   = 32767
-  }
+variable "ingress_node_port" {
+  description = "NodePort of the ingress controller, the only port the ALB may reach on the nodes"
+  type        = number
+  default     = 30080
 
   validation {
-    condition = (
-      var.kubernetes_nodeport_range.from >= 1 &&
-      var.kubernetes_nodeport_range.to <= 65535 &&
-      var.kubernetes_nodeport_range.from <= var.kubernetes_nodeport_range.to
-    )
-    error_message = "NodePort range must be valid, between ports 1 and 65535, with from less than or equal to to."
+    condition     = var.ingress_node_port >= 30000 && var.ingress_node_port <= 32767
+    error_message = "The ingress NodePort must be in the Kubernetes NodePort range, 30000-32767."
   }
+}
+
+variable "database_port" {
+  description = "PostgreSQL port"
+  type        = number
+  default     = 5432
 }
