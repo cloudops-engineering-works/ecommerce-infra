@@ -49,3 +49,29 @@ ingress:
   paths:
     - path: /
       pathType: Prefix
+
+# Background job processor: runs dist/index-worker.js. Its health endpoint
+# (GET /health) listens on healthPort.
+worker:
+  enabled: true
+  replicaCount: 1
+  healthPort: 3020
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# Database migrations, run as a pre-sync Job before the server starts.
+migration:
+  enabled: true
+  backoffLimit: 2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
