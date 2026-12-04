@@ -26,7 +26,7 @@
 
         - name: Deploy Canonical Kubernetes bootstrap configuration
           ansible.builtin.template:
-            src: "{{ playbook_dir }}/../roles/canonical-k8s/templates/bootstrap-config.yaml.j2"
+            src: "{{ playbook_dir }}/../roles/canonical_k8s/templates/bootstrap-config.yaml.j2"
             dest: "{{ canonical_k8s_bootstrap_config_path }}"
             owner: root
             group: root

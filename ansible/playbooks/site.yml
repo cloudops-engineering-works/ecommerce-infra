@@ -5,7 +5,7 @@
   gather_facts: true
   roles:
     - common
-    - canonical-k8s
+    - canonical_k8s
 
 - name: Import control-plane bootstrap playbook
   ansible.builtin.import_playbook: control-plane.yml
