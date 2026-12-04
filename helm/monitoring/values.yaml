@@ -2,6 +2,14 @@
 kube-prometheus-stack:
   grafana:
     enabled: true
+    # Loki is not wired in by the chart, so add it next to the built-in
+    # Prometheus datasource. This is what makes logs searchable in Grafana.
+    additionalDataSources:
+      - name: Loki
+        type: loki
+        uid: loki
+        access: proxy
+        url: http://loki-gateway.monitoring.svc.cluster.local
     persistence:
       enabled: true
       size: 5Gi
@@ -17,6 +25,10 @@ kube-prometheus-stack:
     enabled: true
     prometheusSpec:
       replicas: 1
+      # Pick up ServiceMonitors and PodMonitors from any namespace, not only
+      # those labelled with this Helm release.
+      serviceMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelectorNilUsesHelmValues: false
       retention: 7d
       retentionSize: 15GB
       resources:
@@ -86,6 +98,13 @@ loki:
   gateway:
     enabled: true
 
+  # Test pods and the canary add load and nothing a small cluster needs
+  lokiCanary:
+    enabled: false
+
+  test:
+    enabled: false
+
   chunksCache:
     enabled: false
 
@@ -120,6 +139,11 @@ alloy:
           rule {
             source_labels = ["__meta_kubernetes_pod_container_name"]
             target_label  = "container"
+          }
+
+          rule {
+            source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+            target_label  = "app"
           }
         }
 

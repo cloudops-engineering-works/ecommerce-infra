@@ -31,6 +31,10 @@ if [ ! -f "$STATE_DIR/postgres.env" ]; then
   echo "REPLICATION_PASSWORD=$(rand)" > "$STATE_DIR/postgres.env"
 fi
 
+if [ ! -f "$STATE_DIR/monitoring.env" ]; then
+  echo "GRAFANA_ADMIN_PASSWORD=$(rand)" > "$STATE_DIR/monitoring.env"
+fi
+
 if [ "$GENERATE_ONLY" = false ]; then
   DB_HOST="$(terraform -chdir="$TF_DIR" output -raw postgres_primary_private_ip)"
 fi
@@ -73,5 +77,18 @@ for env in staging production; do
       --from-literal=REVALIDATION_SECRET="$REVALIDATION_SECRET"
   fi
 done
+
+if [ "$GENERATE_ONLY" = false ]; then
+  # shellcheck disable=SC1091
+  . "$STATE_DIR/monitoring.env"
+  kubectl get namespace monitoring >/dev/null 2>&1 || kubectl create namespace monitoring
+  if kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+    echo "[monitoring] grafana-admin exists, skipping"
+  else
+    kubectl -n monitoring create secret generic grafana-admin \
+      --from-literal=admin-user=admin \
+      --from-literal=admin-password="$GRAFANA_ADMIN_PASSWORD"
+  fi
+fi
 
 echo "Done. Credentials are in $STATE_DIR"
