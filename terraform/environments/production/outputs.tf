@@ -23,7 +23,17 @@ output "control_plane_private_ips" {
   value       = module.compute.control_plane_private_ips
 }
 
+output "control_plane_instance_ids" {
+  description = "EC2 instance IDs of Kubernetes control-plane nodes"
+  value       = module.compute.control_plane_instance_ids
+}
+
 output "worker_private_ips" {
   description = "Private IP addresses of Kubernetes worker nodes"
   value       = module.compute.worker_private_ips
+}
+
+output "worker_instance_ids" {
+  description = "EC2 instance IDs of Kubernetes worker nodes"
+  value       = module.compute.worker_instance_ids
 }

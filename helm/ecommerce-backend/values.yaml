@@ -1,0 +1,40 @@
+replicaCount: 2
+
+image:
+  repository: docker.io/nitace/globallyhub-backend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: 3000
+
+containerPort: 3000
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+probes:
+  readiness:
+    path: /health
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  liveness:
+    path: /health
+    initialDelaySeconds: 60
+    periodSeconds: 20
+
+env: []
+envFrom: []
+
+podAnnotations: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

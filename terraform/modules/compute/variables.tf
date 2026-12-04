@@ -11,7 +11,7 @@ variable "ami_id" {
 variable "control_plane_instance_type" {
   description = "EC2 instance type for Kubernetes control-plane nodes"
   type        = string
-  default     = "t3.medium"
+  default     = "t3.large"
 }
 
 variable "worker_instance_type" {
