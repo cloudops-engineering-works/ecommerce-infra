@@ -10,7 +10,7 @@ spec:
   project: default
   source:
     repoURL: {{ gitops_url | quote }}
-    targetRevision: develop
+    targetRevision: main
     path: argocd/apps/staging
   destination:
     server: https://kubernetes.default.svc
@@ -34,6 +34,31 @@ spec:
     repoURL: {{ gitops_url | quote }}
     targetRevision: main
     path: argocd/apps/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+
+---
+# Shared cluster components: the ingress controller (Traefik) and the
+# monitoring stack. One copy for the whole cluster, so it belongs to neither
+# environment.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ecommerce-platform-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ gitops_url | quote }}
+    targetRevision: main
+    path: argocd/apps/platform
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd

@@ -23,6 +23,10 @@ locals {
       vars = {
         ansible_user                 = "ubuntu"
         ansible_ssh_private_key_file = var.ssh_private_key_path
+
+        # Used by Ansible to build the Argo CD hostname (argocd.<domain>)
+        domain_name = var.domain_name
+
         # accept-new: trust a new node's host key on first contact, but
         # refuse if a known node's key ever changes
         ansible_ssh_common_args = "-o StrictHostKeyChecking=accept-new -o ProxyCommand=\"${local.ssm_proxy_command}\""

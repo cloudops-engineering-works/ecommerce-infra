@@ -6,6 +6,7 @@
 
   vars:
     argocd_chart_version: "10.20.2"
+    argocd_hostname: "argocd.{{ domain_name | default('') }}"
 
     gitops_repo_url: "{{ lookup('env', 'GITOPS_REPO_URL') | default('https://github.com/cloudops-engineering-works/ecommerce-gitops.git', true) }}"
     infra_repo_url: "{{ lookup('env', 'INFRA_REPO_URL') | default('https://github.com/cloudops-engineering-works/ecommerce-infra.git', true) }}"
@@ -82,6 +83,23 @@
     # Install Argo CD
     # --------------------------------------------------
 
+    - name: Ensure the domain name is known
+      ansible.builtin.assert:
+        that:
+          - domain_name is defined
+          - domain_name | length > 0
+        fail_msg: >-
+          domain_name is missing from the inventory. Run terraform apply so
+          it regenerates ansible/inventories/production/hosts.yml.
+
+    - name: Render the Argo CD Helm values
+      ansible.builtin.template:
+        src: "{{ playbook_dir | dirname }}/templates/argocd-values.yaml.j2"
+        dest: /tmp/argocd-values.yaml
+        owner: root
+        group: root
+        mode: "0600"
+
     - name: Install or upgrade Argo CD using Helm
       ansible.builtin.command:
         argv:
@@ -95,11 +113,18 @@
           - --namespace
           - argocd
           - --create-namespace
+          - --values
+          - /tmp/argocd-values.yaml
           - --wait
           - --timeout
           - 10m
       register: argocd_helm_result
       changed_when: "'has been upgraded' in argocd_helm_result.stdout or 'has been installed' in argocd_helm_result.stdout"
+
+    - name: Remove the temporary Argo CD values file
+      ansible.builtin.file:
+        path: /tmp/argocd-values.yaml
+        state: absent
 
     # --------------------------------------------------
     # Validate repository credentials

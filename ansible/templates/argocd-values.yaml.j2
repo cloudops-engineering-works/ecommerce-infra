@@ -1,0 +1,15 @@
+# Rendered by playbooks/argocd.yml. Argo CD sits behind the ALB, which ends
+# TLS, and Traefik, which forwards plain HTTP, so the server must not
+# redirect to HTTPS itself.
+global:
+  domain: {{ argocd_hostname | quote }}
+
+configs:
+  params:
+    server.insecure: true
+
+server:
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostname: {{ argocd_hostname | quote }}
