@@ -1,9 +1,12 @@
 # Application access: each environment's user reaches only its own
-# database, only from the Kubernetes workers, and only with a password.
+# database from the configured Kubernetes clients and only with a password.
 {% for env in postgres_environments %}
 {% for ip in postgres_client_ips %}
 host    ecommerce_{{ env }}    ecommerce_{{ env }}    {{ ip }}/32    scram-sha-256
 {% endfor %}
+{% if postgres_pod_cidr is defined %}
+host    ecommerce_{{ env }}    ecommerce_{{ env }}    {{ postgres_pod_cidr }}    scram-sha-256
+{% endif %}
 {% endfor %}
 # Streaming replication from the replica
 {% for ip in postgres_replica_ips %}

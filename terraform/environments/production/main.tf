@@ -1,8 +1,21 @@
-# Latest Ubuntu 24.04 LTS AMI published by Canonical. Canonical Kubernetes
-# needs Ubuntu, and Ubuntu AMIs come with the SSM agent preinstalled.
+locals {
+  aws_region    = "eu-north-1"
+  instance_type = "m7i-flex.large"
+  name          = "ecommerce-stockholm-demo"
+}
+
+data "aws_ec2_instance_type_offerings" "demo" {
+  location_type = "availability-zone"
+
+  filter {
+    name   = "instance-type"
+    values = [local.instance_type]
+  }
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
-  owners      = ["099720109477"] # Canonical
+  owners      = ["099720109477"]
 
   filter {
     name   = "name"
@@ -10,127 +23,75 @@ data "aws_ami" "ubuntu" {
   }
 
   filter {
-    name   = "architecture"
-    values = ["x86_64"]
+    name   = "free-tier-eligible"
+    values = ["true"]
   }
 }
 
-locals {
-  ami_id = coalesce(var.ami_id, data.aws_ami.ubuntu.id)
-}
-
-# Ansible connects with this key over SSH tunnelled through SSM: port 22 stays
-# closed in every security group
 resource "aws_key_pair" "ansible" {
-  key_name   = "ecommerce-ansible"
-  public_key = var.ssh_public_key
+  key_name   = local.name
+  public_key = trimspace(var.ssh_public_key)
+}
 
-  tags = {
-    Name        = "ecommerce-ansible"
-    Environment = "production"
-    ManagedBy   = "Terraform"
+resource "aws_iam_role" "ssm" {
+  name = "${local.name}-ssm"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "ec2.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "ssm" {
+  role       = aws_iam_role.ssm.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "ssm" {
+  name = local.name
+  role = aws_iam_role.ssm.name
+}
+
+resource "aws_instance" "demo" {
+  ami                         = data.aws_ami.ubuntu.id
+  instance_type               = local.instance_type
+  subnet_id                   = aws_subnet.demo.id
+  vpc_security_group_ids      = [aws_security_group.demo.id]
+  associate_public_ip_address = true
+  iam_instance_profile        = aws_iam_instance_profile.ssm.name
+  key_name                    = aws_key_pair.ansible.key_name
+  monitoring                  = false
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
   }
-}
 
-module "network" {
-  source = "../../modules/network"
+  root_block_device {
+    volume_type           = "gp3"
+    volume_size           = 50
+    encrypted             = true
+    delete_on_termination = true
+  }
 
-  project_name = "ecommerce"
-  aws_region   = var.aws_region
+  tags = { Name = local.name }
 
-  vpc_cidr = "10.0.0.0/16"
-
-  # Three AZs, so each of the three control-plane nodes gets its own: losing
-  # any one AZ still leaves two of three, a majority, and the cluster keeps working
-  availability_zones = [
-    "ap-south-1a",
-    "ap-south-1b",
-    "ap-south-1c"
+  depends_on = [
+    aws_iam_role_policy_attachment.ssm,
+    aws_route_table_association.demo,
+    aws_vpc_security_group_egress_rule.https,
   ]
 
-  public_subnet_cidrs = [
-    "10.0.1.0/24",
-    "10.0.2.0/24",
-    "10.0.3.0/24"
-  ]
+  lifecycle {
+    ignore_changes = [ami]
 
-  private_app_subnet_cidrs = [
-    "10.0.11.0/24",
-    "10.0.12.0/24",
-    "10.0.13.0/24"
-  ]
-
-  private_db_subnet_cidrs = [
-    "10.0.21.0/24",
-    "10.0.22.0/24",
-    "10.0.23.0/24"
-  ]
-
-  enable_nat_gateway = true
-}
-
-
-module "security_groups" {
-  source = "../../modules/security-groups"
-
-  project_name      = "ecommerce"
-  vpc_id            = module.network.vpc_id
-  ingress_node_port = var.ingress_node_port
-}
-
-
-
-
-
-module "compute" {
-  source = "../../modules/compute"
-
-  project_name = "ecommerce"
-
-  ami_id   = local.ami_id
-  key_name = aws_key_pair.ansible.key_name
-
-  private_app_subnet_ids = module.network.private_app_subnet_ids
-
-  kubernetes_nodes_security_group_id = (
-    module.security_groups.kubernetes_nodes_security_group_id
-  )
-
-  # One control-plane node and one worker in each AZ. Control-plane nodes run
-  # no apps; the ALB sends traffic to the three workers
-  control_plane_count = 3
-  worker_count        = 3
-}
-
-
-# Self-managed PostgreSQL: primary and replica in the private database subnets
-module "database" {
-  source = "../../modules/database"
-
-  project_name = "ecommerce"
-
-  ami_id   = local.ami_id
-  key_name = aws_key_pair.ansible.key_name
-
-  private_db_subnet_ids      = module.network.private_db_subnet_ids
-  database_security_group_id = module.security_groups.database_security_group_id
-}
-
-
-# Public entry point: ALB with HTTPS, wildcard certificate and Cloudflare DNS
-module "alb" {
-  source = "../../modules/alb"
-
-  project_name = "ecommerce"
-
-  vpc_id                = module.network.vpc_id
-  public_subnet_ids     = module.network.public_subnet_ids
-  alb_security_group_id = module.security_groups.alb_security_group_id
-
-  worker_instance_ids = module.compute.worker_instance_ids
-  ingress_node_port   = var.ingress_node_port
-
-  domain_name        = var.domain_name
-  subdomains         = var.subdomains
-  cloudflare_proxied = var.cloudflare_proxied
+    precondition {
+      condition     = var.free_plan_confirmed
+      error_message = "Before planning, verify the Free plan and remaining credits in AWS Settings, then set free_plan_confirmed = true."
+    }
+  }
 }
