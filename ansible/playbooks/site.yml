@@ -11,7 +11,7 @@
   ansible.builtin.import_playbook: control-plane.yml
 
 - name: Join control-plane nodes and workers
-  hosts: "control_plane:workers:!cp1"
+  hosts: "kubernetes:!cp1"
   become: true
   gather_facts: false
   serial: 1
@@ -52,8 +52,7 @@
   gather_facts: false
 
   tasks:
-    - name: Verify cluster only when bootstrap is enabled
-      when: canonical_k8s_bootstrap_enabled | bool
+    - name: Verify cluster registration and readiness
       tags:
         - verify
       block:

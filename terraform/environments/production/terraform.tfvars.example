@@ -1,15 +1,5 @@
-# Copy to terraform.tfvars (ignored by git) and fill in.
+aws_account_id = "123456789012"
+ssh_public_key = "ssh-ed25519 REPLACE_WITH_PUBLIC_KEY"
 
-# Your domain, managed in Cloudflare
-domain_name = "example.com"
-
-# Public half of the key Ansible uses: cat ~/.ssh/ecommerce-ansible.pub
-# (or leave this out and export TF_VAR_ssh_public_key="$(cat ~/.ssh/ecommerce-ansible.pub)")
-ssh_public_key = "ssh-ed25519 AAAA...replace-me... ecommerce-ansible"
-
-# Optional, shown with their defaults:
-# ssh_private_key_path = "~/.ssh/ecommerce-ansible"
-# subdomains           = ["shop", "shop-staging", "argocd", "grafana"]
-# cloudflare_proxied   = true
-# ingress_node_port    = 30080
-# ami_id               = null   # null = latest Ubuntu 24.04 LTS from Canonical
+# Set true after confirming the project is on the Free plan with credit left.
+free_plan_confirmed = false

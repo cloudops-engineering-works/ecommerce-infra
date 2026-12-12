@@ -15,10 +15,7 @@ cluster-config:
   metrics-server:
     enabled: true
 
-control-plane-taints:
-{% for taint in canonical_k8s_control_plane_taints %}
-  - "{{ taint }}"
-{% endfor %}
+control-plane-taints: {{ canonical_k8s_control_plane_taints | to_json }}
 
 pod-cidr: "{{ canonical_k8s_pod_cidr }}"
 service-cidr: "{{ canonical_k8s_service_cidr }}"

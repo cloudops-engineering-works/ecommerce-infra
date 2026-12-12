@@ -41,9 +41,7 @@ needed when package permissions are configured.
 
 ## Repository layout
 
-- `terraform/`: AWS network across three AZs, Kubernetes and PostgreSQL
-  instances, ALB with HTTPS, Cloudflare DNS and S3 state (see
-  [`terraform/README.md`](terraform/README.md)).
+- `terraform/`: Single-node AWS Free Plan demo in Stockholm, with local state and Session Manager access.
 - `ansible/`: Canonical Kubernetes setup and Argo CD installation/bootstrap.
 - `helm/ecommerce-backend/` and `helm/ecommerce-frontend/`: application charts.
 - `helm/monitoring/`: umbrella chart for Prometheus/Grafana, Loki, and Alloy.
@@ -56,13 +54,10 @@ values in Git.
 
 ## Requirements
 
-- Terraform >= 1.11, AWS provider 6.x, AWS credentials with infrastructure
-  permissions, your domain on Cloudflare and a Cloudflare API token (Zone Read,
-  DNS Edit). The Ubuntu 24.04 AMI is looked up automatically.
-- Ansible Core and the `community.general` collection, the AWS CLI and the AWS
-  Systems Manager Session Manager plugin on the Ansible controller, and the SSH
-  key described in `terraform/README.md`. Ansible uses SSH tunnelled through
-  SSM, so no S3 bucket is needed.
+- Terraform >= 1.11, AWS provider 6.x, and access to an AWS Free Plan project in
+  Stockholm (`eu-north-1`).
+- Ansible Core, the collections in `ansible/requirements.yml`, AWS CLI v2, the
+  Session Manager plugin, and an SSH key for the generated inventory.
 - Helm 3 for local chart lint/template commands. Argo CD renders Helm charts;
   it owns deployment lifecycle.
 - GitHub access to the three repositories and GHCR package access for the
@@ -70,53 +65,24 @@ values in Git.
 
 ## Build the infrastructure
 
-The full runbook (state bucket, settings, apply, cost and cleanup) is in
-[`terraform/README.md`](terraform/README.md). In short:
-
-```bash
-cd terraform/bootstrap
-terraform init && terraform apply          # S3 bucket for the state, once
-terraform output -raw backend_config > ../environments/production/backend.hcl
-
-cd ../environments/production
-cp terraform.tfvars.example terraform.tfvars   # domain_name, ssh_public_key
-export CLOUDFLARE_API_TOKEN=...
-terraform init -backend-config=backend.hcl
-terraform fmt -check -recursive ../..
-terraform validate
-terraform plan
-```
-
-The production network spans `ap-south-1a`, `ap-south-1b` and `ap-south-1c`,
-with one control-plane node and one worker in each AZ, a self-managed
-PostgreSQL primary and replica in the private database subnets, and a single
-NAT Gateway for cost control. State is stored in S3 with versioning,
-encryption and locking. Inspect the plan and run `terraform apply` yourself
-when ready.
-
-`terraform apply` also writes the Ansible inventory,
-`ansible/inventories/production/hosts.yml`, with every instance ID, so nothing
-has to be copied from the outputs by hand. The nodes have no public IPs and
-the security groups do not expose the Kubernetes API.
+Follow the [Terraform runbook](terraform/README.md) to check the AWS plan,
+review the Terraform plan, and verify the resulting Session Manager connection.
+The configuration generates `ansible/inventories/production/hosts.yml`.
 
 ## Configure Ansible and Canonical Kubernetes
 
-1. Run `terraform apply` first: it writes the inventory with each instance's
-   ID. Ansible connects with SSH tunnelled through an SSM session, using the
-   key set in `ssh_private_key_path`. No public SSH rule is required.
-2. Log the AWS CLI in to the same account and region (`ap-south-1`). The
-   operator's AWS identity needs permission to start SSM sessions.
-3. Install collections with `ansible-galaxy collection install -r
-   ansible/requirements.yml` and set `ANSIBLE_CONFIG=ansible/ansible.cfg`.
-4. Run `ansible-playbook ansible/playbooks/site.yml` from the repository root.
-   The inventory routes SSH through SSM for nodes in private subnets.
-5. Confirm node readiness with `ansible-playbook
-   ansible/playbooks/site.yml --tags verify`.
+From the repository root, using the same AWS profile as Terraform:
 
-Canonical Kubernetes is bootstrapped once on `cp1`. Ansible generates short-lived
-join tokens on that node and uses them to join the other control-plane and
-worker nodes. Keep the token output masked; the playbook marks token tasks as
-`no_log`.
+```bash
+export ANSIBLE_CONFIG=ansible/ansible.cfg
+ansible-galaxy collection install -r ansible/requirements.yml
+ansible-playbook ansible/playbooks/site.yml -e canonical_k8s_bootstrap_enabled=true
+ansible-playbook ansible/playbooks/site.yml --tags verify
+```
+
+The inventory schedules workloads on `cp1`, the single control plane.
+To configure PostgreSQL on that host, run `scripts/create-secrets.sh --generate-only`
+and then `ansible-playbook ansible/playbooks/postgres.yml`.
 
 ## Install Argo CD and hand over deployment ownership
 
@@ -125,7 +91,8 @@ It installs the community-maintained Argo CD Helm chart into `argocd`, adds
 read-only Git credentials for the private GitOps repository when configured,
 and applies the GitOps root Application. Argo CD then installs the app and
 monitoring charts from this repository using environment values from
-`ecommerce-gitops`.
+`ecommerce-gitops`. The Stockholm inventory uses a ClusterIP service for Argo CD.
+Use Kubernetes port forwarding over Session Manager to reach it.
 
 Set `GITOPS_REPO_URL`, `INFRA_REPO_URL`, `GITOPS_USERNAME`, and `GITOPS_TOKEN`
 in the Ansible controller environment before running the playbook when either
@@ -133,15 +100,11 @@ Git repository is private. Use a read-only fine-grained token that can read both
 repositories. The playbook does not print the credential. For public repos,
 omit the username and token.
 
-Before Argo CD syncs application workloads, create the external database and
-namespace secrets referenced by GitOps values. For the backend, the secret
-`ecommerce-backend-secrets` must include `DB_USERNAME`, `DB_PASSWORD`,
-`SUPERADMIN_USERNAME`, `SUPERADMIN_PASSWORD`, and `COOKIE_SECRET`. The
-`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_SCHEMA`, CORS, and asset URL settings are
-provided as non-secret values. The Grafana chart expects
-`grafana-admin-credentials` in `monitoring` with keys `admin-user` and
-`admin-password`. Provide these through your approved secret manager or create
-them out-of-band; never commit the values to either Git repository.
+After PostgreSQL is running, use `scripts/create-secrets.sh` with a kubeconfig
+that reaches the cluster. It creates the environment namespaces and the backend,
+frontend, and Grafana Secrets referenced by GitOps. The Grafana Secret is
+`grafana-admin` in `monitoring`. Create these prerequisites before application
+sync and keep their values out of Git.
 
 ## Local chart checks
 
@@ -173,15 +136,10 @@ before upgrading.
   Argo CD Applications, and Grafana dashboards in your desktop session with
   the system date/time visible. Save them under `evidence/` before submission.
 
-## Important operational limits
+## Demo limitations
 
-The Terraform topology is a practical learning environment, not a complete
-production landing zone. It uses one NAT Gateway (in `ap-south-1a`) to save
-cost, Terraform runs from a workstation rather than a pipeline, and PostgreSQL
-runs on two self-managed EC2 instances with manual failover and its data on
-the root volume. The ALB, TLS certificate and Cloudflare DNS records are
-created by Terraform; the ALB targets stay unhealthy until the ingress
-controller listens on NodePort 30080, and the GitOps values still use
-placeholder DNS names. Configure backups and monitoring retention for a real
-deployment. NAT Gateway, EC2, EBS, the ALB and data transfer all cost money:
-see `terraform/README.md` for estimates, and destroy the stack when not in use.
+The single host is a failure point. Kubernetes volumes and the PostgreSQL data
+directory live on the EC2 root disk. Export any evidence or data you need before
+teardown. The GitOps values require environment-specific review before
+application sync, including hostnames and monitoring storage and retention.
+Records for AWS credit usage are in the AWS Settings billing view.

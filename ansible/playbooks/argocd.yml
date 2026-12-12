@@ -6,6 +6,7 @@
 
   vars:
     argocd_chart_version: "10.20.2"
+    argocd_ingress_enabled: "{{ (domain_name | default('') | length) > 0 }}"
     argocd_hostname: "argocd.{{ domain_name | default('') }}"
 
     gitops_repo_url: "{{ lookup('env', 'GITOPS_REPO_URL') | default('https://github.com/cloudops-engineering-works/ecommerce-gitops.git', true) }}"
@@ -82,15 +83,6 @@
     # --------------------------------------------------
     # Install Argo CD
     # --------------------------------------------------
-
-    - name: Ensure the domain name is known
-      ansible.builtin.assert:
-        that:
-          - domain_name is defined
-          - domain_name | length > 0
-        fail_msg: >-
-          domain_name is missing from the inventory. Run terraform apply so
-          it regenerates ansible/inventories/production/hosts.yml.
 
     - name: Render the Argo CD Helm values
       ansible.builtin.template:
