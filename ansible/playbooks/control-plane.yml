@@ -73,7 +73,7 @@
             argv: >-
               {{ ['k8s', 'get-join-token', hostvars[item].canonical_k8s_node_name, '--expires-in', '15m']
                  + (['--worker'] if hostvars[item].node_role == 'worker' else []) }}
-          loop: "{{ (groups['control_plane'] | difference(['cp1'])) + (groups['workers'] | default([])) }}"
+          loop: "{{ groups['control_plane'] | difference(['cp1']) + groups['workers'] }}"
           register: canonical_k8s_join_token_results
           changed_when: false
           no_log: true
