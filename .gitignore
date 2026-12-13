@@ -1,37 +1,97 @@
-# Terraform: working directories and local state can contain secrets or huge binaries
+# ============================================================
+# Terraform
+# ============================================================
+
+# Downloaded providers, modules and backend metadata
 .terraform/
+
+# Local state, backups and lock metadata
 *.tfstate
 *.tfstate.*
-*.tfplan
-crash.log
-*.tfvars
-!*.tfvars.example
-# .terraform.lock.hcl is NOT ignored. Commit it so provider versions are pinned.
+.terraform.tfstate.lock.info
 
+# Saved execution plans
+*.tfplan
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Local variable values
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+
+# Local configuration overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Local backend configuration
+backend.hcl
+*.tfbackend
+!backend.hcl.example
+!*.tfbackend.example
+
+# Terraform CLI configuration
+.terraformrc
+terraform.rc
+
+# Commit .terraform.lock.hcl for reproducible provider versions
+
+
+# ============================================================
 # Ansible
+# ============================================================
+
+# Retry files
 *.retry
+
+# Vault password files
 .vault_pass
 vault-password*
 
-# Keys and local secrets
+# Generated inventories
+/ansible/inventory.ini
+/ansible/inventories/production/hosts.yml
+/ansible/inventories/lab/hosts.yml
+
+# Local plaintext secrets
+/ansible/group_vars/secrets.yml
+/ansible/inventories/*/group_vars/secrets.yml
+
+
+# ============================================================
+# Credentials and local secrets
+# ============================================================
+
+.aws/
+.ssh/
+.ecommerce-secrets/
+
 *.pem
 *.key
+*.ppk
+
 .env
 .env.*
-# paste any removed rules you want back here
-# paste any removed rules you want back here
+!.env.example
 
-# Real backend settings contain the AWS account ID
-backend.hcl
 
-# Downloaded Helm dependency charts (restored)
-helm/monitoring/charts/
+# ============================================================
+# Helm
+# ============================================================
 
-# Auto-generated Ansible inventory, contains live AWS instance IDs (restored)
-ansible/inventory.ini
+# Downloaded monitoring chart dependencies
+/helm/monitoring/charts/
 
-# Ansible secrets, plaintext local overrides (restored)
-ansible/group_vars/secrets.yml
 
-# Ansible inventory written by Terraform (terraform/environments/production/inventory.tf)
-ansible/inventories/production/hosts.yml
+# ============================================================
+# Python
+# ============================================================
+
+.venv/
+__pycache__/
+*.pyc
