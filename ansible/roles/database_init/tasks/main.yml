@@ -1,0 +1,68 @@
+---
+- name: Verify database primary
+  ansible.builtin.uri:
+    url: "http://{{ private_ip }}:8008/primary"
+    status_code:
+      - 200
+      - 503
+  register: primary_status
+  changed_when: false
+
+- name: Initialize application databases on primary
+  when: primary_status.status == 200
+  become: true
+  become_user: postgres
+  vars:
+    ansible_become_user: postgres
+  block:
+    - name: Create isolated application roles
+      community.postgresql.postgresql_user:
+        name: "ecommerce_{{ item }}"
+        password: "{{ lookup('file', lookup('env', 'HOME') + '/.ecommerce-secrets/postgres-' + item) }}"
+        role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOREPLICATION
+        login_unix_socket: /var/run/postgresql
+        state: present
+      environment:
+        PGOPTIONS: "-c password_encryption=scram-sha-256"
+      loop:
+        - staging
+        - production
+      no_log: true
+
+    - name: Create application databases
+      community.postgresql.postgresql_db:
+        name: "ecommerce_{{ item }}"
+        owner: "ecommerce_{{ item }}"
+        encoding: UTF8
+        template: template0
+        login_unix_socket: /var/run/postgresql
+        state: present
+      loop:
+        - staging
+        - production
+
+    - name: Remove public database access
+      community.postgresql.postgresql_privs:
+        login_db: postgres
+        type: database
+        objs: "ecommerce_{{ item }}"
+        roles: PUBLIC
+        privs: ALL
+        state: absent
+        login_unix_socket: /var/run/postgresql
+      loop:
+        - staging
+        - production
+
+    - name: Grant application database access
+      community.postgresql.postgresql_privs:
+        login_db: postgres
+        type: database
+        objs: "ecommerce_{{ item }}"
+        roles: "ecommerce_{{ item }}"
+        privs: CONNECT,TEMPORARY
+        state: present
+        login_unix_socket: /var/run/postgresql
+      loop:
+        - staging
+        - production

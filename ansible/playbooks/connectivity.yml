@@ -3,6 +3,8 @@
   hosts: all
   gather_facts: false
   become: false
+  vars:
+    ansible_become: false
 
   tasks:
     - name: Wait for SSH connectivity through SSM

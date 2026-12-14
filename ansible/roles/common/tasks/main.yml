@@ -28,6 +28,24 @@
   community.general.timezone:
     name: "{{ system_timezone }}"
 
+
+- name: Configure AWS time synchronization
+  ansible.builtin.copy:
+    dest: /etc/chrony/chrony.conf
+    mode: "0644"
+    content: |
+      server 169.254.169.123 prefer iburst
+      driftfile /var/lib/chrony/chrony.drift
+      makestep 1.0 3
+      rtcsync
+  register: chrony_configuration
+
+- name: Reload updated time configuration
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: restarted
+  when: chrony_configuration.changed
+
 - name: Enable time synchronization
   ansible.builtin.systemd_service:
     name: chrony

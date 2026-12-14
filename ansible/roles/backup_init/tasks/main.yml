@@ -1,0 +1,87 @@
+---
+- name: Identify writable PostgreSQL primary
+  ansible.builtin.uri:
+    url: "http://{{ private_ip }}:8008/primary"
+    status_code:
+      - 200
+      - 503
+  register: backup_primary_status
+  changed_when: false
+
+- name: Initialize backup repository
+  when: backup_primary_status.status == 200
+  become: true
+  become_user: postgres
+  block:
+    - name: Initialize pgBackRest stanza
+      ansible.builtin.command:
+        argv:
+          - pgbackrest
+          - "--stanza={{ pgbackrest_stanza }}"
+          - stanza-create
+      register: stanza_result
+      changed_when: "'already exists' not in stanza_result.stdout"
+
+    - name: Verify backup repository
+      ansible.builtin.command:
+        argv:
+          - pgbackrest
+          - "--stanza={{ pgbackrest_stanza }}"
+          - check
+      changed_when: false
+
+    - name: Inspect existing backups
+      ansible.builtin.command:
+        argv:
+          - pgbackrest
+          - "--stanza={{ pgbackrest_stanza }}"
+          - --output=json
+          - info
+      register: existing_backups
+      changed_when: false
+
+    - name: Create initial full backup
+      ansible.builtin.command:
+        argv:
+          - pgbackrest
+          - "--stanza={{ pgbackrest_stanza }}"
+          - --type=full
+          - backup
+      when: >
+        (existing_backups.stdout | from_json |
+        first).backup | default([]) | length == 0
+
+- name: Install primary-aware backup script
+  ansible.builtin.template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/ecommerce-pgbackup
+    owner: root
+    group: postgres
+    mode: "0750"
+
+- name: Install backup service
+  ansible.builtin.template:
+    src: backup.service.j2
+    dest: /etc/systemd/system/ecommerce-pgbackup@.service
+    mode: "0644"
+
+- name: Install backup timers
+  ansible.builtin.template:
+    src: backup.timer.j2
+    dest: "/etc/systemd/system/ecommerce-pgbackup-{{ item.type }}.timer"
+    mode: "0644"
+  loop:
+    - type: full
+      schedule: "Sun *-*-* 02:00:00 UTC"
+    - type: diff
+      schedule: "Mon..Sat *-*-* 02:00:00 UTC"
+
+- name: Enable backup timers
+  ansible.builtin.systemd_service:
+    name: "ecommerce-pgbackup-{{ item }}.timer"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop:
+    - full
+    - diff

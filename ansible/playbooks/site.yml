@@ -11,6 +11,10 @@
   tags:
     - postgresql
 
+- import_playbook: database-init.yml
+  tags:
+    - database-init
+
 - import_playbook: kubernetes.yml
   tags:
     - kubernetes

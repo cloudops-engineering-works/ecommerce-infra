@@ -86,3 +86,11 @@
     - crt
     - key
   no_log: true
+
+- name: Prepare PostgreSQL socket directory
+  ansible.builtin.file:
+    path: /var/run/postgresql
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "2775"

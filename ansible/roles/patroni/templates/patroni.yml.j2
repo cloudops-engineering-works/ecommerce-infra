@@ -34,6 +34,7 @@ bootstrap:
       use_slots: true
 
       parameters:
+        unix_socket_directories: /var/run/postgresql
         wal_level: replica
         wal_log_hints: "on"
         max_wal_senders: 5

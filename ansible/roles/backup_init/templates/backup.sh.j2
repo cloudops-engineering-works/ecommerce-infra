@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if ! curl --silent --fail --max-time 5 \
+  "http://{{ private_ip }}:8008/primary" >/dev/null
+then
+  echo "Not the PostgreSQL primary; skipping backup"
+  exit 0
+fi
+
+TYPE="${1:-diff}"
+
+case "$TYPE" in
+  full|diff|incr) ;;
+  *) exit 1 ;;
+esac
+
+exec flock -n /var/lib/postgresql/ecommerce-backup.lock \
+  pgbackrest \
+  --stanza={{ pgbackrest_stanza }} \
+  --type="$TYPE" \
+  backup

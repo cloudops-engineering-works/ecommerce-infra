@@ -1,0 +1,44 @@
+---
+- name: Verify PostgreSQL leadership
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Check primary status
+      ansible.builtin.uri:
+        url: "http://{{ private_ip }}:8008/primary"
+        status_code:
+          - 200
+          - 503
+      register: database_leadership
+
+    - name: Verify exactly one writable primary
+      ansible.builtin.assert:
+        that:
+          - >-
+            groups['postgresql'] |
+            map('extract', hostvars, 'database_leadership') |
+            selectattr('status', 'equalto', 200) |
+            list | length == 1
+        fail_msg: Expected exactly one writable primary
+      run_once: true
+
+- name: Initialize PostgreSQL backups
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  roles:
+    - backup_init
+
+- name: Initialize application databases
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  roles:
+    - database_init
