@@ -1,0 +1,24 @@
+# Ecommerce Terraform state bootstrap configuration.
+#
+# Copy this file to terraform.tfvars before use.
+# The local terraform.tfvars file must not be committed.
+
+# Project configuration
+project_name = "ecommerce"
+environment  = "lab"
+
+# AWS configuration
+aws_region  = "eu-north-1"
+aws_profile = "ecommerce-lab"
+
+# Safety configuration
+# Supply the expected account independently using:
+# export TF_VAR_expected_aws_account_id="$EXPECTED_AWS_ACCOUNT_ID"
+#
+# Alternatively, configure expected_aws_account_id in the
+# ignored local terraform.tfvars file.
+
+free_plan_confirmed = false
+
+# Optional resource metadata
+additional_tags = {}
