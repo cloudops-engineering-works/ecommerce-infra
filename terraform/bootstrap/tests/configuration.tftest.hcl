@@ -240,3 +240,40 @@ run "reject_unconfirmed_free_plan" {
     terraform_data.safety_gate
   ]
 }
+
+run "verify_state_bucket_security" {
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.terraform_state.bucket == local.state_bucket_name
+    error_message = "State bucket name is incorrect."
+  }
+
+  assert {
+    condition     = !aws_s3_bucket.terraform_state.force_destroy
+    error_message = "Force destruction must be disabled."
+  }
+
+  assert {
+    condition     = aws_s3_bucket_versioning.terraform_state.versioning_configuration[0].status == "Enabled"
+    error_message = "State bucket versioning must be enabled."
+  }
+
+  assert {
+    condition = alltrue([
+      aws_s3_bucket_public_access_block.terraform_state.block_public_acls,
+      aws_s3_bucket_public_access_block.terraform_state.block_public_policy,
+      aws_s3_bucket_public_access_block.terraform_state.ignore_public_acls,
+      aws_s3_bucket_public_access_block.terraform_state.restrict_public_buckets
+    ])
+
+    error_message = "All public access protections must be enabled."
+  }
+
+  assert {
+    condition     = aws_s3_bucket_ownership_controls.terraform_state.rule[0].object_ownership == "BucketOwnerEnforced"
+    error_message = "Bucket ownership must be enforced."
+  }
+}
+
+

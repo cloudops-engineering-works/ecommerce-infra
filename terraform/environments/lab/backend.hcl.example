@@ -1,0 +1,10 @@
+bucket = "REPLACE_WITH_BOOTSTRAP_STATE_BUCKET"
+key    = "lab/terraform.tfstate"
+region = "eu-north-1"
+
+profile = "ecommerce-terraform"
+
+encrypt      = true
+use_lockfile = true
+
+allowed_account_ids = ["REPLACE_WITH_EXPECTED_ACCOUNT_ID"]

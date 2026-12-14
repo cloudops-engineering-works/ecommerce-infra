@@ -43,6 +43,12 @@ esac
 readonly ROOT
 readonly ACTION="$2"
 
+if [[ "$1" == "bootstrap" && "$ACTION" == "destroy" ]]; then
+    echo "[FAIL] Bootstrap destruction is disabled" >&2
+    exit 1
+fi
+
+
 case "$ACTION" in
     plan|apply|destroy) ;;
     *) fail "Unsupported operation" ;;
