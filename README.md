@@ -101,3 +101,13 @@ Do not expose sensitive application data before enabling HTTPS.
 The architecture targets single-node failure tolerance.
 Actual availability, failover time, data durability and backup
 restoration must be verified during live acceptance testing.
+
+## Helm and GitOps ownership
+
+Application Helm charts, platform Helm configurations,
+environment values, Argo CD applications and monitoring
+configuration are maintained in the ecommerce-gitops repository.
+
+This repository owns AWS infrastructure provisioning,
+server configuration, Kubernetes bootstrap, PostgreSQL HA,
+backup automation and infrastructure operations.
