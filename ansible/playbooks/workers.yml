@@ -1,5 +1,0 @@
----
-# Compatibility entry point. Worker join tokens are created by cp1 in
-# site.yml, so running the complete playbook is required for a safe join.
-- name: Install and join the Canonical Kubernetes cluster
-  ansible.builtin.import_playbook: site.yml

@@ -1,9 +1,0 @@
----
-# Variables for the PostgreSQL servers (group "database"). The roles
-# default to 'staging' and 'production'; override postgres_environments
-# here to change which databases exist.
-postgres_environments:
-  - staging
-  - production
-
-postgres_credentials_dir: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ecommerce-secrets"

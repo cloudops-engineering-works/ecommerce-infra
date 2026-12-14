@@ -2,20 +2,58 @@
 - name: Verify supported operating system
   ansible.builtin.assert:
     that:
-      - ansible_distribution == "Ubuntu"
-      - ansible_distribution_version is version("22.04", ">=")
-    fail_msg: "Canonical Kubernetes requires Ubuntu 22.04 or later."
+      - ansible_facts['distribution'] == "Ubuntu"
+      - ansible_facts['distribution_version'] == "24.04"
+      - ansible_facts['architecture'] == "x86_64"
+    fail_msg: Unsupported operating system
 
-- name: Update APT package cache
+- name: Wait for cloud-init
+  ansible.builtin.command:
+    cmd: cloud-init status --wait
+  changed_when: false
+
+- name: Configure node hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Install common packages
   ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
     update_cache: true
     cache_valid_time: 3600
+    lock_timeout: 180
 
-- name: Install common system dependencies
-  ansible.builtin.apt:
-    name:
-      - ca-certificates
-      - curl
-      - snapd
-      - python3-apt
-    state: present
+- name: Configure system timezone
+  community.general.timezone:
+    name: "{{ system_timezone }}"
+
+- name: Enable time synchronization
+  ansible.builtin.systemd_service:
+    name: chrony
+    enabled: true
+    state: started
+
+- name: Configure private node name resolution
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ECOMMERCE MANAGED HOSTS"
+    block: |
+      {% for host in groups['all'] | sort %}
+      {{ hostvars[host].private_ip }} {{ host }}
+      {% endfor %}
+
+- name: Verify time synchronization
+  ansible.builtin.command:
+    cmd: chronyc waitsync 30 0.1
+  changed_when: false
+
+- name: Verify available root filesystem
+  ansible.builtin.command:
+    cmd: df -h /
+  register: root_filesystem
+  changed_when: false
+
+- name: Display root filesystem
+  ansible.builtin.debug:
+    var: root_filesystem.stdout_lines
