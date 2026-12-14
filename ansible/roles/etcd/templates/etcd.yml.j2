@@ -1,0 +1,30 @@
+name: "{{ inventory_hostname }}"
+data-dir: /var/lib/etcd
+
+listen-peer-urls: https://{{ private_ip }}:2380
+initial-advertise-peer-urls: https://{{ private_ip }}:2380
+
+listen-client-urls: https://{{ private_ip }}:2379,https://127.0.0.1:2379
+advertise-client-urls: https://{{ private_ip }}:2379
+
+initial-cluster-token: ecommerce-postgresql-etcd
+
+initial-cluster: "{% for host in groups['postgresql'] | sort %}{{ host }}=https://{{ hostvars[host].private_ip }}:2380{% if not loop.last %},{% endif %}{% endfor %}"
+
+initial-cluster-state: new
+
+client-transport-security:
+  cert-file: /etc/etcd/tls/node.crt
+  key-file: /etc/etcd/tls/node.key
+  trusted-ca-file: /etc/ecommerce/pki/ca.crt
+  client-cert-auth: true
+
+peer-transport-security:
+  cert-file: /etc/etcd/tls/node.crt
+  key-file: /etc/etcd/tls/node.key
+  trusted-ca-file: /etc/ecommerce/pki/ca.crt
+  client-cert-auth: true
+
+auto-compaction-mode: periodic
+auto-compaction-retention: "1h"
+quota-backend-bytes: 536870912

@@ -1,0 +1,28 @@
+---
+postgresql_version: 17
+postgresql_port: 5432
+postgresql_data_mount: /data/postgresql
+postgresql_data_directory: /data/postgresql/17/main
+
+patroni_scope: ecommerce-postgresql
+patroni_api_port: 8008
+patroni_ttl: 30
+patroni_loop_wait: 10
+patroni_retry_timeout: 10
+
+patroni_synchronous_mode: true
+patroni_synchronous_mode_strict: true
+patroni_synchronous_node_count: 1
+
+etcd_client_port: 2379
+etcd_peer_port: 2380
+
+postgresql_max_connections: 50
+postgresql_shared_buffers: 256MB
+postgresql_effective_cache_size: 768MB
+postgresql_work_mem: 2MB
+postgresql_maintenance_work_mem: 64MB
+
+pgbackrest_stanza: ecommerce
+pgbackrest_repo_path: /postgresql
+pgbackrest_retention_full: 2

@@ -1,5 +1,0 @@
-aws_account_id = "123456789012"
-ssh_public_key = "ssh-ed25519 REPLACE_WITH_PUBLIC_KEY"
-
-# Set true after confirming the project is on the Free plan with credit left.
-free_plan_confirmed = false

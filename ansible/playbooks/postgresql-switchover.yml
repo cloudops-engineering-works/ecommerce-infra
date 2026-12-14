@@ -1,0 +1,66 @@
+---
+- name: Perform controlled PostgreSQL switchover
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Require explicit switchover approval
+      ansible.builtin.assert:
+        that:
+          - confirm_switchover | default(false) | bool
+          - switchover_candidate is defined
+          - switchover_candidate in groups['postgresql']
+      run_once: true
+
+    - name: Inspect PostgreSQL cluster
+      ansible.builtin.command:
+        argv:
+          - patronictl
+          - -c
+          - /etc/patroni/patroni.yml
+          - list
+          - -f
+          - json
+      register: cluster_members
+      changed_when: false
+      run_once: true
+
+    - name: Determine current leader
+      ansible.builtin.set_fact:
+        current_leader: >-
+          {{ (cluster_members.stdout | from_json |
+          selectattr('Role', 'equalto', 'Leader') |
+          map(attribute='Member') | list | first) }}
+      run_once: true
+
+    - name: Verify candidate is not current leader
+      ansible.builtin.assert:
+        that:
+          - switchover_candidate != current_leader
+      run_once: true
+
+    - name: Execute controlled switchover
+      ansible.builtin.command:
+        argv:
+          - patronictl
+          - -c
+          - /etc/patroni/patroni.yml
+          - switchover
+          - --leader
+          - "{{ current_leader }}"
+          - --candidate
+          - "{{ switchover_candidate }}"
+          - --force
+      run_once: true
+
+    - name: Wait for new primary
+      ansible.builtin.uri:
+        url: "http://{{ hostvars[switchover_candidate].private_ip }}:8008/primary"
+        status_code: 200
+      register: new_primary
+      retries: 30
+      delay: 2
+      until: new_primary.status == 200
+      run_once: true

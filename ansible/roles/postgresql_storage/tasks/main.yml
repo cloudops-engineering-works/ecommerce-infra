@@ -1,0 +1,104 @@
+---
+- name: Determine expected NVMe device path
+  ansible.builtin.set_fact:
+    postgresql_data_device: >-
+      /dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_{{ data_volume_id | replace('-', '') }}
+
+- name: Wait for dedicated EBS device
+  ansible.builtin.wait_for:
+    path: "{{ postgresql_data_device }}"
+    timeout: 180
+
+- name: Resolve database device
+  ansible.builtin.command:
+    argv:
+      - readlink
+      - -f
+      - "{{ postgresql_data_device }}"
+  register: resolved_data_device
+  changed_when: false
+
+- name: Inspect database device
+  ansible.builtin.command:
+    argv:
+      - lsblk
+      - --json
+      - --output
+      - NAME,TYPE,FSTYPE,MOUNTPOINTS
+      - "{{ resolved_data_device.stdout }}"
+  register: data_device_info
+  changed_when: false
+
+- name: Record database disk information
+  ansible.builtin.set_fact:
+    database_disk: >-
+      {{ (data_device_info.stdout | from_json).blockdevices[0] }}
+
+- name: Verify dedicated data disk is safe
+  ansible.builtin.assert:
+    that:
+      - database_disk.type == "disk"
+      - database_disk.children | default([]) | length == 0
+      - database_disk.fstype in [none, "", "ext4"]
+      - >-
+        database_disk.mountpoints | reject('none') |
+        reject('equalto', postgresql_data_mount) |
+        list | length == 0
+    fail_msg: Refusing to modify unexpected storage
+
+- name: Check existing filesystem signatures
+  ansible.builtin.command:
+    argv:
+      - wipefs
+      - --no-act
+      - --json
+      - "{{ resolved_data_device.stdout }}"
+  register: filesystem_signatures
+  changed_when: false
+
+- name: Refuse unknown disk signatures
+  ansible.builtin.assert:
+    that:
+      - >-
+        (filesystem_signatures.stdout | from_json).signatures |
+        rejectattr('type', 'equalto', 'ext4') | list | length == 0
+
+- name: Create ext4 filesystem without forcing replacement
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ resolved_data_device.stdout }}"
+    force: false
+
+- name: Read filesystem UUID
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - -s
+      - UUID
+      - -o
+      - value
+      - "{{ resolved_data_device.stdout }}"
+  register: database_filesystem_uuid
+  changed_when: false
+
+- name: Create database mount directory
+  ansible.builtin.file:
+    path: "{{ postgresql_data_mount }}"
+    state: directory
+    mode: "0755"
+
+- name: Mount dedicated database volume
+  ansible.posix.mount:
+    path: "{{ postgresql_data_mount }}"
+    src: "UUID={{ database_filesystem_uuid.stdout }}"
+    fstype: ext4
+    opts: defaults,noatime
+    state: mounted
+
+- name: Verify database mount
+  ansible.builtin.command:
+    argv:
+      - mountpoint
+      - -q
+      - "{{ postgresql_data_mount }}"
+  changed_when: false

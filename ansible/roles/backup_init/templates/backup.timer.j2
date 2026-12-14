@@ -1,0 +1,10 @@
+[Unit]
+Description=Ecommerce PostgreSQL {{ item.type }} backup timer
+
+[Timer]
+OnCalendar={{ item.schedule }}
+Persistent=false
+Unit=ecommerce-pgbackup@{{ item.type }}.service
+
+[Install]
+WantedBy=timers.target

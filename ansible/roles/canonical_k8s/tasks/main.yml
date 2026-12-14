@@ -1,7 +1,0 @@
----
-- name: Install Canonical Kubernetes
-  community.general.snap:
-    name: k8s
-    channel: "{{ canonical_k8s_channel }}"
-    classic: true
-    state: present

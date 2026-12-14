@@ -1,145 +1,113 @@
-# Ecommerce infrastructure
+# E-commerce AWS Infrastructure
 
-Terraform, Ansible, and Helm charts for the ecommerce Kubernetes platform. The
-application and GitOps configuration live in the sibling repositories
-`ecommerce-backend`, `ecommerce-frontend`, and `ecommerce-gitops`.
+A three-tier, multi-AZ e-commerce home lab built using
+Terraform, Ansible, Canonical Kubernetes and PostgreSQL.
 
-## Delivery flow
+## Architecture
 
-```text
-push develop/staging ─┐                 ┌─> staging values in ecommerce-gitops
-                      ├─> GitHub Actions ├─> build and push immutable GHCR tag
-push main/prod ───────┘                 └─> production values in ecommerce-gitops
-                                                    │
-                                                    v
-                                       Argo CD reconciles Helm charts
-```
+Region: eu-north-1 (Stockholm)
 
-GitHub Actions in each application repository maps `develop`/`staging` to the
-GitHub Environment `Staging` and `main`/`prod` to `Production`. Configure the
-same variable and secret names in both GitHub Environments. The current names
-and value examples are listed below.
+- Three Availability Zones
+- One VPC with nine subnets
+- Public Application Load Balancer
+- Regional NAT Gateway
+- Three private Kubernetes control-plane/worker nodes
+- Three private PostgreSQL nodes
+- Private Kubernetes API Network Load Balancer
+- Private PostgreSQL Network Load Balancer
+- Patroni and three-member etcd
+- Synchronous PostgreSQL replication
+- Encrypted EBS storage
+- pgBackRest backups and WAL archiving to S3
+- AWS Systems Manager administration
+- S3 Terraform remote state with native locking
 
-The current workflows read these GitHub Environment variables in both
-`Staging` and `Production` (keep the names identical and change the values per
-environment):
+## Repository structure
 
-| Variable | Backend value example | Frontend value example |
-| --- | --- | --- |
-| `REGISTRY` | `ghcr.io` | `ghcr.io` |
-| `IMAGE_NAME` | `cloudops-engineering-works/ecommerce-backend` | `cloudops-engineering-works/ecommerce-frontend` |
-| `TAG_PREFIX` | `staging` / `prod` | `staging` / `prod` |
-| `GITOPS_REPO` | `cloudops-engineering-works/ecommerce-gitops` | `cloudops-engineering-works/ecommerce-gitops` |
-| `GITOPS_VALUES_FILE` | `environments/staging/backend-values.yaml` or `environments/production/backend-values.yaml` | `environments/staging/frontend-values.yaml` or `environments/production/frontend-values.yaml` |
+terraform/bootstrap/       Remote state infrastructure
+terraform/environments/    Lab environment configuration
+terraform/modules/         Reusable AWS modules
+ansible/inventory/         Terraform inventory generation
+ansible/roles/             Server configuration roles
+ansible/playbooks/         Configuration and verification
+ansible/platform/          Platform configuration
+scripts/                   Operational automation
 
-Set the same secret name, `GITOPS_TOKEN`, in each GitHub Environment with
-permission to update the GitOps repository. The frontend workflow also reads
-`NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_SITE_NAME`; define these in both
-environments because they are consumed at image build time. The workflows use
-the built-in `GITHUB_TOKEN` for GHCR login, so no separate registry password is
-needed when package permissions are configured.
+## Deployment policy
 
-## Repository layout
+This project is intended for on-demand home lab use.
 
-- `terraform/`: Single-node AWS Free Plan demo in Stockholm, with local state and Session Manager access.
-- `ansible/`: Canonical Kubernetes setup and Argo CD installation/bootstrap.
-- `helm/ecommerce-backend/` and `helm/ecommerce-frontend/`: application charts.
-- `helm/monitoring/`: umbrella chart for Prometheus/Grafana, Loki, and Alloy.
-- `../ecommerce-gitops/`: Argo CD Applications and staging/production values.
+Do not provision workload infrastructure until all application
+and GitOps repositories have completed offline validation.
 
-The GitOps repository references these charts from this repository. Keep runtime
-deployment values, image tags, and secrets in the GitOps repository. Store
-secrets in Kubernetes Secrets or an external secret manager; do not put secret
-values in Git.
+Remain on the AWS Free Plan. AWS credits are limited and
+resource consumption must be monitored.
 
-## Requirements
+## Offline validation
 
-- Terraform >= 1.11, AWS provider 6.x, and access to an AWS Free Plan project in
-  Stockholm (`eu-north-1`).
-- Ansible Core, the collections in `ansible/requirements.yml`, AWS CLI v2, the
-  Session Manager plugin, and an SSH key for the generated inventory.
-- Helm 3 for local chart lint/template commands. Argo CD renders Helm charts;
-  it owns deployment lifecycle.
-- GitHub access to the three repositories and GHCR package access for the
-  cluster's workloads.
+    terraform fmt -check -recursive terraform/
+    terraform -chdir=terraform/environments/lab validate
+    terraform -chdir=terraform/environments/lab test
 
-## Build the infrastructure
+## Final deployment
 
-Follow the [Terraform runbook](terraform/README.md) to check the AWS plan,
-review the Terraform plan, and verify the resulting Session Manager connection.
-The configuration generates `ansible/inventories/production/hosts.yml`.
+After reviewing the AWS account, credits and Terraform plan:
 
-## Configure Ansible and Canonical Kubernetes
+    scripts/deploy-infrastructure.sh --deploy
 
-From the repository root, using the same AWS profile as Terraform:
+## Kubernetes administration
 
-```bash
-export ANSIBLE_CONFIG=ansible/ansible.cfg
-ansible-galaxy collection install -r ansible/requirements.yml
-ansible-playbook ansible/playbooks/site.yml -e canonical_k8s_bootstrap_enabled=true
-ansible-playbook ansible/playbooks/site.yml --tags verify
-```
+Open the private API tunnel:
 
-The inventory schedules workloads on `cp1`, the single control plane.
-To configure PostgreSQL on that host, run `scripts/create-secrets.sh --generate-only`
-and then `ansible-playbook ansible/playbooks/postgres.yml`.
+    scripts/kubernetes-tunnel.sh k8s-1
 
-## Install Argo CD and hand over deployment ownership
+In another terminal:
 
-Run `ansible-playbook ansible/playbooks/argocd.yml` after Kubernetes is ready.
-It installs the community-maintained Argo CD Helm chart into `argocd`, adds
-read-only Git credentials for the private GitOps repository when configured,
-and applies the GitOps root Application. Argo CD then installs the app and
-monitoring charts from this repository using environment values from
-`ecommerce-gitops`. The Stockholm inventory uses a ClusterIP service for Argo CD.
-Use Kubernetes port forwarding over Session Manager to reach it.
+    export KUBECONFIG="$HOME/.kube/ecommerce-lab.yaml"
+    kubectl get nodes
+    kubectl get pods -A
 
-Set `GITOPS_REPO_URL`, `INFRA_REPO_URL`, `GITOPS_USERNAME`, and `GITOPS_TOKEN`
-in the Ansible controller environment before running the playbook when either
-Git repository is private. Use a read-only fine-grained token that can read both
-repositories. The playbook does not print the credential. For public repos,
-omit the username and token.
+## Infrastructure verification
 
-After PostgreSQL is running, use `scripts/create-secrets.sh` with a kubeconfig
-that reaches the cluster. It creates the environment namespaces and the backend,
-frontend, and Grafana Secrets referenced by GitOps. The Grafana Secret is
-`grafana-admin` in `monitoring`. Create these prerequisites before application
-sync and keep their values out of Git.
+    scripts/verify-infrastructure.sh
 
-## Local chart checks
+## Cleanup
 
-```bash
-helm lint helm/ecommerce-backend
-helm lint helm/ecommerce-frontend
-helm dependency build helm/monitoring
-helm lint helm/monitoring
-helm template ecommerce-backend helm/ecommerce-backend -f ../ecommerce-gitops/environments/staging/backend-values.yaml
-```
+    scripts/terraform-safe.sh lab destroy
 
-The monitoring chart downloads upstream dependencies from Prometheus
-Community and Grafana when built. Review dependency versions and chart changes
-before upgrading.
+Review the destruction plan before approval.
 
-## Notes from implementation and troubleshooting
+Database EBS volumes will be deleted during destruction.
+Nonempty versioned backup buckets require explicit cleanup.
 
-- The application workflows already use GitHub Environments and immutable
-  SHA-based image tags. GitOps remains the deployment source of truth; CI only
-  commits the new image tag to the appropriate values file.
-- Private EC2 nodes cannot be used as direct SSH targets from a laptop. The
-  Terraform-generated inventory therefore tunnels SSH through AWS SSM instead
-  of opening SSH to the internet.
-- The first configuration only installed the `k8s` snap; that alone did not
-  create a cluster. The playbook now bootstraps the first control plane and
-  joins the remaining nodes with time-limited tokens.
-- Screenshots cannot be captured by the current coding environment. For the
-  requested evidence, capture the Terraform plan, Ansible node readiness,
-  Argo CD Applications, and Grafana dashboards in your desktop session with
-  the system date/time visible. Save them under `evidence/` before submission.
+The remote-state bootstrap infrastructure is managed separately.
 
-## Demo limitations
+## Security
 
-The single host is a failure point. Kubernetes volumes and the PostgreSQL data
-directory live on the EC2 root disk. Export any evidence or data you need before
-teardown. The GitOps values require environment-specific review before
-application sync, including hostnames and monitoring storage and retention.
-Records for AWS credit usage are in the AWS Settings billing view.
+- No public EC2 addresses
+- No public SSH access
+- SSH administration through AWS SSM
+- IMDSv2 required
+- Encrypted storage
+- Scoped PostgreSQL backup IAM permissions
+- PostgreSQL TLS and SCRAM authentication
+- Credentials stored outside Git
+
+The public application ALB initially uses HTTP.
+Do not expose sensitive application data before enabling HTTPS.
+
+## Validation status
+
+The architecture targets single-node failure tolerance.
+Actual availability, failover time, data durability and backup
+restoration must be verified during live acceptance testing.
+
+## Helm and GitOps ownership
+
+Application Helm charts, platform Helm configurations,
+environment values, Argo CD applications and monitoring
+configuration are maintained in the ecommerce-gitops repository.
+
+This repository owns AWS infrastructure provisioning,
+server configuration, Kubernetes bootstrap, PostgreSQL HA,
+backup automation and infrastructure operations.

@@ -1,0 +1,82 @@
+---
+- name: Verify minimum Kubernetes node memory
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['memtotal_mb'] >= 7000
+      - ansible_facts['processor_vcpus'] >= 2
+
+- name: Disable active swap
+  ansible.builtin.command:
+    cmd: swapoff -a
+  when: ansible_facts['swaptotal_mb'] | int > 0
+
+- name: Disable persistent swap
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^(?!#)(.*\s+swap\s+.*)$'
+    replace: '# \1'
+
+- name: Configure required kernel modules
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/ecommerce-kubernetes.conf
+    mode: "0644"
+    content: |
+      overlay
+      br_netfilter
+
+- name: Load required kernel modules
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - overlay
+    - br_netfilter
+
+- name: Configure Kubernetes networking sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+    sysctl_file: /etc/sysctl.d/99-ecommerce-kubernetes.conf
+  loop:
+    - key: net.ipv4.ip_forward
+      value: "1"
+    - key: net.bridge.bridge-nf-call-iptables
+      value: "1"
+
+- name: Ensure snapd is installed
+  ansible.builtin.apt:
+    name: snapd
+    state: present
+
+- name: Wait for snap initialization
+  ansible.builtin.command:
+    cmd: snap wait system seed.loaded
+  changed_when: false
+
+- name: Install Canonical Kubernetes
+  community.general.snap:
+    name: k8s
+    classic: true
+    channel: "{{ kubernetes_channel }}"
+    state: present
+
+- name: Create Kubernetes configuration directory
+  ansible.builtin.file:
+    path: /etc/ecommerce/kubernetes
+    state: directory
+    mode: "0700"
+
+- name: Generate bootstrap configuration
+  ansible.builtin.template:
+    src: bootstrap.yml.j2
+    dest: /etc/ecommerce/kubernetes/bootstrap.yml
+    mode: "0600"
+  when: inventory_hostname == groups['kubernetes'] | sort | first
+
+- name: Generate control-plane join configuration
+  ansible.builtin.template:
+    src: join.yml.j2
+    dest: /etc/ecommerce/kubernetes/join.yml
+    mode: "0600"

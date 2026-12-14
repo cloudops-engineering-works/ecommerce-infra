@@ -1,0 +1,80 @@
+---
+- name: Prepare PostgreSQL infrastructure
+  hosts: postgresql
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - postgresql_storage
+    - database_tls
+    - etcd
+
+- name: Verify etcd quorum
+  hosts: postgresql
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Verify etcd endpoint health
+      ansible.builtin.command:
+        argv:
+          - etcdctl
+          - --endpoints=https://127.0.0.1:2379
+          - --cacert=/etc/ecommerce/pki/ca.crt
+          - --cert=/etc/etcd/tls/node.crt
+          - --key=/etc/etcd/tls/node.key
+          - endpoint
+          - health
+          - --cluster
+      environment:
+        ETCDCTL_API: "3"
+      register: etcd_health
+      changed_when: false
+      retries: 20
+      delay: 5
+      until: etcd_health.rc == 0
+
+- name: Configure PostgreSQL HA services
+  hosts: postgresql
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - postgresql
+    - pgbackrest
+    - patroni
+
+- name: Verify Patroni availability
+  hosts: postgresql
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Wait for Patroni REST API
+      ansible.builtin.uri:
+        url: "http://{{ private_ip }}:8008/patroni"
+        status_code: 200
+        return_content: true
+      register: patroni_status
+      retries: 30
+      delay: 10
+      until: patroni_status.status == 200
+
+    - name: Display Patroni cluster
+      ansible.builtin.command:
+        argv:
+          - patronictl
+          - -c
+          - /etc/patroni/patroni.yml
+          - list
+      register: patroni_cluster
+      changed_when: false
+      run_once: true
+
+    - name: Show database cluster members
+      ansible.builtin.debug:
+        var: patroni_cluster.stdout_lines
+      run_once: true

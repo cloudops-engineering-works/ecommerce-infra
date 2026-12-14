@@ -1,123 +1,24 @@
 ---
-- name: Install Canonical Kubernetes on all nodes
-  hosts: kubernetes
-  become: true
-  gather_facts: true
-  roles:
+- import_playbook: connectivity.yml
+  tags:
+    - connectivity
+
+- import_playbook: common.yml
+  tags:
     - common
-    - canonical_k8s
 
-- name: Import control-plane bootstrap playbook
-  ansible.builtin.import_playbook: control-plane.yml
+- import_playbook: postgresql.yml
+  tags:
+    - postgresql
 
-- name: Join control-plane nodes and workers
-  hosts: "kubernetes:!cp1"
-  become: true
-  gather_facts: false
-  serial: 1
+- import_playbook: database-init.yml
+  tags:
+    - database-init
 
-  tasks:
-    - name: Join nodes only when bootstrap is enabled
-      when: canonical_k8s_bootstrap_enabled | bool
-      block:
-        - name: Check whether this node is already registered
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - kubectl
-              - get
-              - nodes
-              - -o
-              - "jsonpath={.items[*].metadata.name}"
-          delegate_to: cp1
-          register: canonical_k8s_cluster_nodes
-          changed_when: false
+- import_playbook: kubernetes.yml
+  tags:
+    - kubernetes
 
-        - name: Join this node to Canonical Kubernetes
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - join-cluster
-              - "{{ hostvars['cp1'].canonical_k8s_join_tokens[canonical_k8s_node_name] }}"
-              - --name
-              - "{{ canonical_k8s_node_name }}"
-          changed_when: true
-          when: canonical_k8s_node_name not in canonical_k8s_cluster_nodes.stdout.split()
-          no_log: true
-
-
-- name: Verify Kubernetes cluster readiness
-  hosts: cp1
-  become: true
-  gather_facts: false
-
-  tasks:
-    - name: Verify cluster registration and readiness
-      tags:
-        - verify
-      block:
-        - name: Retrieve registered Kubernetes node names
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - kubectl
-              - get
-              - nodes
-              - -o
-              - "jsonpath={.items[*].metadata.name}"
-          register: canonical_k8s_registered_nodes
-          changed_when: false
-
-        - name: Verify all expected nodes are registered
-          ansible.builtin.assert:
-            that:
-              - >-
-                canonical_k8s_registered_nodes.stdout.split() | sort
-                ==
-                (groups['kubernetes']
-                | map('extract', hostvars, 'canonical_k8s_node_name')
-                | list | sort)
-            fail_msg: >-
-              Kubernetes node registration does not match the expected
-              inventory. Check the cluster node list and joining tasks.
-            success_msg: All expected Kubernetes nodes are registered.
-
-        - name: Wait for every Kubernetes node to become Ready
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - kubectl
-              - wait
-              - --for=condition=Ready
-              - nodes
-              - --all
-              - --timeout=10m
-          changed_when: false
-
-        - name: Verify Canonical Kubernetes cluster status
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - status
-              - --wait-ready
-              - --timeout
-              - 10m
-          changed_when: false
-
-        - name: Retrieve Kubernetes system pod status
-          ansible.builtin.command:
-            argv:
-              - k8s
-              - kubectl
-              - get
-              - pods
-              - -n
-              - kube-system
-              - -o
-              - wide
-          register: canonical_k8s_system_pods
-          changed_when: false
-
-        - name: Display Kubernetes system pod status
-          ansible.builtin.debug:
-            var: canonical_k8s_system_pods.stdout_lines
+- import_playbook: kubeconfig.yml
+  tags:
+    - kubeconfig
