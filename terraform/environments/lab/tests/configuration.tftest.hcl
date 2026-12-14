@@ -1,4 +1,16 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+
+  mock_data "aws_region" {
+    defaults = {
+      region = "eu-north-1"
+    }
+  }
+}
 
 variables {
   project_name            = "ecommerce"
@@ -6,7 +18,7 @@ variables {
   aws_region              = "eu-north-1"
   aws_profile             = "ecommerce-lab"
   expected_aws_account_id = "123456789012"
-  free_plan_confirmed     = false
+  free_plan_confirmed     = true
   additional_tags         = {}
 
   vpc_cidr = "10.0.0.0/16"
@@ -76,7 +88,7 @@ run "verify_infrastructure_summary" {
   }
 
   assert {
-    condition     = var.free_plan_confirmed == false
+    condition     = var.free_plan_confirmed == true
     error_message = "Free Plan confirmation must remain false."
   }
 }
@@ -85,7 +97,7 @@ run "verify_subnet_layout" {
   command = plan
 
   assert {
-    condition = local.public_subnets == tomap({
+    condition = tomap(local.public_subnets) == tomap({
       "eu-north-1a" = "10.0.1.0/24"
       "eu-north-1b" = "10.0.2.0/24"
       "eu-north-1c" = "10.0.3.0/24"
@@ -95,7 +107,7 @@ run "verify_subnet_layout" {
   }
 
   assert {
-    condition = local.app_subnets == tomap({
+    condition = tomap(local.app_subnets) == tomap({
       "eu-north-1a" = "10.0.11.0/24"
       "eu-north-1b" = "10.0.12.0/24"
       "eu-north-1c" = "10.0.13.0/24"
@@ -105,7 +117,7 @@ run "verify_subnet_layout" {
   }
 
   assert {
-    condition = local.database_subnets == tomap({
+    condition = tomap(local.database_subnets) == tomap({
       "eu-north-1a" = "10.0.21.0/24"
       "eu-north-1b" = "10.0.22.0/24"
       "eu-north-1c" = "10.0.23.0/24"
@@ -304,5 +316,99 @@ run "reject_unapproved_postgresql_storage" {
 
   expect_failures = [
     var.postgresql
+  ]
+}
+
+run "verify_authenticated_account" {
+  command = plan
+
+  assert {
+    condition     = output.authenticated_account_matches
+    error_message = "Lab authenticated account verification failed."
+  }
+}
+
+run "reject_authenticated_account_mismatch" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+
+    values = {
+      account_id = "999999999999"
+    }
+  }
+
+  expect_failures = [
+    data.aws_caller_identity.current
+  ]
+}
+
+run "verify_effective_region_and_profile" {
+  command = plan
+
+  assert {
+    condition     = output.effective_aws_region == "eu-north-1"
+    error_message = "Effective AWS region must be eu-north-1."
+  }
+
+  assert {
+    condition     = output.authenticated_region_matches
+    error_message = "Effective AWS region verification failed."
+  }
+
+  assert {
+    condition     = output.configured_aws_profile == "ecommerce-lab"
+    error_message = "Configured AWS profile must be ecommerce-lab."
+  }
+}
+
+run "reject_effective_region_mismatch" {
+  command = plan
+
+  override_data {
+    target = data.aws_region.current
+
+    values = {
+      region = "us-east-1"
+    }
+  }
+
+  expect_failures = [
+    data.aws_region.current
+  ]
+}
+
+
+
+
+run "verify_provisioning_safety_gate" {
+  command = plan
+
+  assert {
+    condition     = terraform_data.safety_gate.input.account_verified
+    error_message = "Account verification failed."
+  }
+
+  assert {
+    condition     = terraform_data.safety_gate.input.region_verified
+    error_message = "Region verification failed."
+  }
+
+  assert {
+    condition     = terraform_data.safety_gate.input.profile_verified
+    error_message = "Profile verification failed."
+  }
+}
+
+run "reject_unconfirmed_free_plan" {
+  command = plan
+
+  variables {
+    free_plan_confirmed = false
+  }
+
+  expect_failures = [
+    terraform_data.safety_gate
   ]
 }

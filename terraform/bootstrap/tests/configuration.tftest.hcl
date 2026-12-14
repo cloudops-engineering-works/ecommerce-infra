@@ -1,4 +1,16 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+
+  mock_data "aws_region" {
+    defaults = {
+      region = "eu-north-1"
+    }
+  }
+}
 
 variables {
   project_name            = "ecommerce"
@@ -6,7 +18,7 @@ variables {
   aws_region              = "eu-north-1"
   aws_profile             = "ecommerce-lab"
   expected_aws_account_id = "123456789012"
-  free_plan_confirmed     = false
+  free_plan_confirmed     = true
   additional_tags         = {}
 }
 
@@ -43,7 +55,7 @@ run "verify_bootstrap_configuration" {
   }
 
   assert {
-    condition     = var.free_plan_confirmed == false
+    condition     = var.free_plan_confirmed == true
     error_message = "Free Plan confirmation must remain false."
   }
 }
@@ -132,5 +144,99 @@ run "reject_invalid_project_name" {
 
   expect_failures = [
     var.project_name
+  ]
+}
+
+run "verify_authenticated_account" {
+  command = plan
+
+  assert {
+    condition     = output.authenticated_account_matches
+    error_message = "Bootstrap authenticated account verification failed."
+  }
+}
+
+run "reject_authenticated_account_mismatch" {
+  command = plan
+
+  override_data {
+    target = data.aws_caller_identity.current
+
+    values = {
+      account_id = "999999999999"
+    }
+  }
+
+  expect_failures = [
+    data.aws_caller_identity.current
+  ]
+}
+
+run "verify_effective_region_and_profile" {
+  command = plan
+
+  assert {
+    condition     = output.effective_aws_region == "eu-north-1"
+    error_message = "Effective AWS region must be eu-north-1."
+  }
+
+  assert {
+    condition     = output.authenticated_region_matches
+    error_message = "Effective AWS region verification failed."
+  }
+
+  assert {
+    condition     = output.configured_aws_profile == "ecommerce-lab"
+    error_message = "Configured AWS profile must be ecommerce-lab."
+  }
+}
+
+run "reject_effective_region_mismatch" {
+  command = plan
+
+  override_data {
+    target = data.aws_region.current
+
+    values = {
+      region = "us-east-1"
+    }
+  }
+
+  expect_failures = [
+    data.aws_region.current
+  ]
+}
+
+
+
+
+run "verify_provisioning_safety_gate" {
+  command = plan
+
+  assert {
+    condition     = terraform_data.safety_gate.input.account_verified
+    error_message = "Account verification failed."
+  }
+
+  assert {
+    condition     = terraform_data.safety_gate.input.region_verified
+    error_message = "Region verification failed."
+  }
+
+  assert {
+    condition     = terraform_data.safety_gate.input.profile_verified
+    error_message = "Profile verification failed."
+  }
+}
+
+run "reject_unconfirmed_free_plan" {
+  command = plan
+
+  variables {
+    free_plan_confirmed = false
+  }
+
+  expect_failures = [
+    terraform_data.safety_gate
   ]
 }

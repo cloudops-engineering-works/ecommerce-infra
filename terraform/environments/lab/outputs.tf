@@ -57,3 +57,31 @@ output "planned_infrastructure_summary" {
     ebs_encrypted      = local.ebs_encrypted
   }
 }
+
+output "authenticated_account_matches" {
+  description = "Whether the authenticated AWS account matches the expected account."
+
+  value = (
+    data.aws_caller_identity.current.account_id ==
+    var.expected_aws_account_id
+  )
+}
+
+output "effective_aws_region" {
+  description = "Effective region of the configured AWS provider."
+  value       = data.aws_region.current.region
+}
+
+output "authenticated_region_matches" {
+  description = "Whether the effective provider region matches the approved region."
+
+  value = (
+    data.aws_region.current.region == var.aws_region &&
+    data.aws_region.current.region == "eu-north-1"
+  )
+}
+
+output "configured_aws_profile" {
+  description = "AWS profile explicitly selected in the provider configuration."
+  value       = var.aws_profile
+}
