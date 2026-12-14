@@ -1,0 +1,64 @@
+---
+- name: Verify PostgreSQL HA
+  hosts: postgresql
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Check PostgreSQL storage
+      ansible.builtin.command:
+        cmd: mountpoint -q /data/postgresql
+      changed_when: false
+
+    - name: Check Patroni service
+      ansible.builtin.command:
+        cmd: systemctl is-active ecommerce-patroni
+      changed_when: false
+
+    - name: Retrieve Patroni member state
+      ansible.builtin.uri:
+        url: "http://{{ private_ip }}:8008/patroni"
+        return_content: true
+        status_code: 200
+      register: database_status
+
+    - name: Verify PostgreSQL is running
+      ansible.builtin.assert:
+        that:
+          - database_status.json.state == "running"
+
+    - name: Display database role
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ database_status.json.role }}"
+
+- name: Verify Kubernetes HA
+  hosts: kubernetes
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Verify local Kubernetes API readiness
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get --raw=/readyz
+      changed_when: false
+
+    - name: Verify Kubernetes nodes
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get nodes -o wide
+      register: nodes
+      changed_when: false
+      run_once: true
+
+    - name: Verify Kubernetes system pods
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get pods -A -o wide
+      register: pods
+      changed_when: false
+      run_once: true
+
+    - name: Display cluster status
+      ansible.builtin.debug:
+        msg:
+          nodes: "{{ nodes.stdout_lines }}"
+          pods: "{{ pods.stdout_lines }}"
+      run_once: true

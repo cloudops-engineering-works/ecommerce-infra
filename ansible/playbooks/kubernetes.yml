@@ -1,0 +1,174 @@
+---
+- name: Prepare Kubernetes nodes
+  hosts: kubernetes
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  roles:
+    - kubernetes
+
+- name: Bootstrap initial control plane
+  hosts: kubernetes
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Check initial control plane
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get --raw=/readyz
+      register: initial_api
+      changed_when: false
+      failed_when: false
+      when: inventory_hostname == groups['kubernetes'] | sort | first
+
+    - name: Check existing Kubernetes state
+      ansible.builtin.stat:
+        path: /var/snap/k8s/common/var/lib/k8sd
+      register: existing_cluster_state
+      when: inventory_hostname == groups['kubernetes'] | sort | first
+
+    - name: Bootstrap Kubernetes cluster
+      ansible.builtin.command:
+        argv:
+          - /snap/bin/k8s
+          - bootstrap
+          - --name
+          - "{{ inventory_hostname }}"
+          - --address
+          - "{{ private_ip }}"
+          - --file
+          - /etc/ecommerce/kubernetes/bootstrap.yml
+          - --timeout
+          - 15m
+      when:
+        - inventory_hostname == groups['kubernetes'] | sort | first
+        - initial_api.rc != 0
+
+    - name: Wait for initial control plane
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s status --wait-ready
+      changed_when: false
+      when: inventory_hostname == groups['kubernetes'] | sort | first
+
+- name: Join additional control planes
+  hosts: kubernetes
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    bootstrap_node: "{{ groups['kubernetes'] | sort | first }}"
+
+  tasks:
+    - name: Join remaining Kubernetes nodes
+      when: inventory_hostname != bootstrap_node
+      block:
+        - name: Check existing cluster membership
+          ansible.builtin.command:
+            argv:
+              - /snap/bin/k8s
+              - kubectl
+              - get
+              - node
+              - "{{ inventory_hostname }}"
+              - --ignore-not-found
+              - -o
+              - name
+          delegate_to: "{{ bootstrap_node }}"
+          register: existing_member
+          changed_when: false
+
+        - name: Generate control-plane join token
+          ansible.builtin.command:
+            argv:
+              - /snap/bin/k8s
+              - get-join-token
+              - "{{ inventory_hostname }}"
+          delegate_to: "{{ bootstrap_node }}"
+          register: join_token
+          no_log: true
+          when: existing_member.stdout | trim == ""
+
+        - name: Join Kubernetes control plane
+          ansible.builtin.command:
+            argv:
+              - /snap/bin/k8s
+              - join-cluster
+              - "{{ join_token.stdout | trim }}"
+              - --name
+              - "{{ inventory_hostname }}"
+              - --address
+              - "{{ private_ip }}"
+              - --file
+              - /etc/ecommerce/kubernetes/join.yml
+              - --timeout
+              - 15m
+          no_log: true
+          when: existing_member.stdout | trim == ""
+
+        - name: Wait for joined node readiness
+          ansible.builtin.command:
+            argv:
+              - /snap/bin/k8s
+              - kubectl
+              - wait
+              - --for=condition=Ready
+              - "node/{{ inventory_hostname }}"
+              - --timeout=600s
+          delegate_to: "{{ bootstrap_node }}"
+          changed_when: false
+
+- name: Configure Kubernetes topology and verify cluster
+  hosts: kubernetes
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+
+  tasks:
+    - name: Configure node topology labels
+      ansible.builtin.command:
+        argv:
+          - /snap/bin/k8s
+          - kubectl
+          - label
+          - node
+          - "{{ inventory_hostname }}"
+          - "topology.kubernetes.io/zone={{ availability_zone }}"
+          - topology.kubernetes.io/region=eu-north-1
+          - --overwrite
+      delegate_to: "{{ groups['kubernetes'] | sort | first }}"
+
+    - name: Wait for all Kubernetes nodes
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl wait --for=condition=Ready nodes --all --timeout=600s
+      changed_when: false
+      run_once: true
+
+    - name: Verify Kubernetes node membership
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get nodes -o json
+      register: kubernetes_nodes
+      changed_when: false
+      run_once: true
+
+    - name: Assert expected Kubernetes membership
+      ansible.builtin.assert:
+        that:
+          - (kubernetes_nodes.stdout | from_json).items() is defined
+          - (kubernetes_nodes.stdout | from_json)['items'] | length == 3
+      run_once: true
+
+    - name: Display Kubernetes cluster status
+      ansible.builtin.command:
+        cmd: /snap/bin/k8s kubectl get nodes -o wide
+      register: cluster_status
+      changed_when: false
+      run_once: true
+
+    - name: Show Kubernetes cluster
+      ansible.builtin.debug:
+        var: cluster_status.stdout_lines
+      run_once: true

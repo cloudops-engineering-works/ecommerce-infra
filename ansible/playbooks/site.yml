@@ -1,0 +1,20 @@
+---
+- import_playbook: connectivity.yml
+  tags:
+    - connectivity
+
+- import_playbook: common.yml
+  tags:
+    - common
+
+- import_playbook: postgresql.yml
+  tags:
+    - postgresql
+
+- import_playbook: kubernetes.yml
+  tags:
+    - kubernetes
+
+- import_playbook: kubeconfig.yml
+  tags:
+    - kubeconfig

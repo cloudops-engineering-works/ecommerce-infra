@@ -1,0 +1,7 @@
+extra-sans:
+  - "{{ kubernetes_api_hostname }}"
+
+extra-node-kubelet-args:
+  --node-ip: "{{ private_ip }}"
+  --system-reserved: "cpu=300m,memory=512Mi"
+  --kube-reserved: "cpu=300m,memory=1Gi"

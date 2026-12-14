@@ -1,0 +1,33 @@
+cluster-config:
+  network:
+    enabled: true
+  dns:
+    enabled: true
+    cluster-domain: cluster.local
+  ingress:
+    enabled: false
+  gateway:
+    enabled: false
+  load-balancer:
+    enabled: false
+  local-storage:
+    enabled: true
+  metrics-server:
+    enabled: true
+
+pod-cidr: "{{ kubernetes_pod_cidr }}"
+service-cidr: "{{ kubernetes_service_cidr }}"
+
+datastore-type: etcd
+secure-port: 6443
+disable-rbac: false
+
+control-plane-taints: []
+
+extra-sans:
+  - "{{ kubernetes_api_hostname }}"
+
+extra-node-kubelet-args:
+  --node-ip: "{{ private_ip }}"
+  --system-reserved: "cpu=300m,memory=512Mi"
+  --kube-reserved: "cpu=300m,memory=1Gi"
