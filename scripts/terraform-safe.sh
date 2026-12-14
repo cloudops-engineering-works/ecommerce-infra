@@ -154,7 +154,7 @@ case "$ACTION" in
             terraform -chdir="$ROOT" plan \
                 "${COMMON_ARGS[@]}" \
                 -destroy \
-                -var="free_plan_confirmed=false" \
+                -var="free_plan_confirmed=true" \
                 -out="$PLAN_FILE"
 
             confirm DESTROY
