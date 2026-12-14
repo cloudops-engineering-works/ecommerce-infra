@@ -1,0 +1,102 @@
+scope: {{ patroni_scope }}
+namespace: /service/
+name: {{ inventory_hostname }}
+
+restapi:
+  listen: {{ private_ip }}:8008
+  connect_address: {{ private_ip }}:8008
+  authentication:
+    username: patroni
+    password: "{{ lookup('file', lookup('env', 'HOME') + '/.ecommerce-secrets/patroni-api') }}"
+
+etcd3:
+  hosts:
+{% for host in groups['postgresql'] | sort %}
+    - {{ hostvars[host].private_ip }}:2379
+{% endfor %}
+  protocol: https
+  cacert: /etc/ecommerce/pki/ca.crt
+  cert: /etc/postgresql/tls/node.crt
+  key: /etc/postgresql/tls/node.key
+
+bootstrap:
+  dcs:
+    ttl: {{ patroni_ttl }}
+    loop_wait: {{ patroni_loop_wait }}
+    retry_timeout: {{ patroni_retry_timeout }}
+
+    synchronous_mode: true
+    synchronous_mode_strict: true
+    synchronous_node_count: 1
+
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+
+      parameters:
+        wal_level: replica
+        wal_log_hints: "on"
+        max_wal_senders: 5
+        max_replication_slots: 5
+        synchronous_commit: "on"
+
+        max_connections: {{ postgresql_max_connections }}
+        shared_buffers: {{ postgresql_shared_buffers }}
+        effective_cache_size: {{ postgresql_effective_cache_size }}
+        work_mem: {{ postgresql_work_mem }}
+        maintenance_work_mem: {{ postgresql_maintenance_work_mem }}
+
+        password_encryption: scram-sha-256
+
+        ssl: "on"
+        ssl_cert_file: /etc/postgresql/tls/node.crt
+        ssl_key_file: /etc/postgresql/tls/node.key
+        ssl_ca_file: /etc/ecommerce/pki/ca.crt
+
+        archive_mode: "on"
+        archive_timeout: 60s
+        archive_command: "pgbackrest --stanza={{ pgbackrest_stanza }} archive-push %p"
+
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+    - auth-host: scram-sha-256
+    - auth-local: peer
+
+postgresql:
+  listen: 0.0.0.0:5432
+  connect_address: {{ private_ip }}:5432
+  data_dir: {{ postgresql_data_directory }}
+  bin_dir: /usr/lib/postgresql/{{ postgresql_version }}/bin
+
+  authentication:
+    superuser:
+      username: postgres
+      password: "{{ lookup('file', lookup('env', 'HOME') + '/.ecommerce-secrets/postgres-superuser') }}"
+
+    replication:
+      username: replicator
+      password: "{{ lookup('file', lookup('env', 'HOME') + '/.ecommerce-secrets/postgres-replication') }}"
+      sslmode: verify-full
+      sslrootcert: /etc/ecommerce/pki/ca.crt
+
+    rewind:
+      username: rewind_user
+      password: "{{ lookup('file', lookup('env', 'HOME') + '/.ecommerce-secrets/postgres-rewind') }}"
+
+  pg_hba:
+    - local all postgres peer
+    - local all all scram-sha-256
+    - hostssl all postgres 127.0.0.1/32 scram-sha-256
+{% for host in groups['postgresql'] | sort %}
+    - hostssl replication replicator {{ hostvars[host].private_ip }}/32 scram-sha-256
+    - hostssl all rewind_user {{ hostvars[host].private_ip }}/32 scram-sha-256
+{% endfor %}
+    - hostssl ecommerce_staging ecommerce_staging 10.0.0.0/16 scram-sha-256
+    - hostssl ecommerce_production ecommerce_production 10.0.0.0/16 scram-sha-256
+
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: false
+  nosync: false

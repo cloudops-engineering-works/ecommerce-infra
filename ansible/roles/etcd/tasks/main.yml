@@ -1,0 +1,60 @@
+---
+- name: Install etcd packages without automatic startup
+  ansible.builtin.apt:
+    name:
+      - etcd-server
+      - etcd-client
+    state: present
+    policy_rc_d: 101
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create etcd TLS directory
+  ansible.builtin.file:
+    path: /etc/etcd/tls
+    state: directory
+    owner: etcd
+    group: etcd
+    mode: "0700"
+
+- name: Install etcd certificate and private key
+  ansible.builtin.copy:
+    src: "{{ lookup('env', 'HOME') }}/.ecommerce-secrets/pki/{{ inventory_hostname }}.{{ item }}"
+    dest: "/etc/etcd/tls/node.{{ item }}"
+    owner: etcd
+    group: etcd
+    mode: "0600"
+  loop:
+    - crt
+    - key
+  no_log: true
+
+- name: Configure etcd
+  ansible.builtin.template:
+    src: etcd.yml.j2
+    dest: /etc/etcd/etcd.yml
+    owner: root
+    group: etcd
+    mode: "0640"
+
+- name: Create systemd override directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/etcd.service.d
+    state: directory
+    mode: "0755"
+
+- name: Configure etcd systemd startup
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/etcd.service.d/override.conf
+    mode: "0644"
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/etcd --config-file=/etc/etcd/etcd.yml
+
+- name: Start etcd members
+  ansible.builtin.systemd_service:
+    name: etcd
+    daemon_reload: true
+    enabled: true
+    state: started

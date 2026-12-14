@@ -1,0 +1,88 @@
+---
+- name: Create APT keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Install PostgreSQL repository signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/postgresql.asc
+    mode: "0644"
+
+- name: Configure PostgreSQL package repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/etc/apt/keyrings/postgresql.asc]
+      https://apt.postgresql.org/pub/repos/apt noble-pgdg main
+    filename: pgdg
+    state: present
+
+- name: Install PostgreSQL cluster management tools
+  ansible.builtin.apt:
+    name: postgresql-common
+    state: present
+    policy_rc_d: 101
+
+- name: Disable automatic default PostgreSQL cluster creation
+  ansible.builtin.lineinfile:
+    path: /etc/postgresql-common/createcluster.conf
+    regexp: '^#?create_main_cluster\s*='
+    line: create_main_cluster = false
+
+- name: Install PostgreSQL and Patroni packages
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_version }}"
+      - "postgresql-client-{{ postgresql_version }}"
+      - patroni
+      - python3-etcd
+      - python3-psycopg2
+      - pgbackrest
+    state: present
+    policy_rc_d: 101
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Disable standalone PostgreSQL service
+  ansible.builtin.systemd_service:
+    name: postgresql
+    enabled: false
+    state: stopped
+
+- name: Verify dedicated database volume is mounted
+  ansible.builtin.command:
+    argv:
+      - mountpoint
+      - -q
+      - "{{ postgresql_data_mount }}"
+  changed_when: false
+
+- name: Prepare PostgreSQL data directory
+  ansible.builtin.file:
+    path: "{{ postgresql_data_directory }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+
+- name: Create PostgreSQL TLS directory
+  ansible.builtin.file:
+    path: /etc/postgresql/tls
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+
+- name: Install PostgreSQL certificate and private key
+  ansible.builtin.copy:
+    src: "{{ lookup('env', 'HOME') }}/.ecommerce-secrets/pki/{{ inventory_hostname }}.{{ item }}"
+    dest: "/etc/postgresql/tls/node.{{ item }}"
+    owner: postgres
+    group: postgres
+    mode: "0600"
+  loop:
+    - crt
+    - key
+  no_log: true
