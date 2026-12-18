@@ -1,7 +1,6 @@
 ---
 ansible_user: ubuntu
 ansible_python_interpreter: /usr/bin/python3
-ansible_become: true
 
 aws_region: eu-north-1
 aws_profile: ecommerce-lab

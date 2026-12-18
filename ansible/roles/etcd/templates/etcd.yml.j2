@@ -1,6 +1,8 @@
 name: "{{ inventory_hostname }}"
 data-dir: /var/lib/etcd
 
+enable-grpc-gateway: true
+
 listen-peer-urls: https://{{ private_ip }}:2380
 initial-advertise-peer-urls: https://{{ private_ip }}:2380
 

@@ -58,6 +58,7 @@
         url: "http://{{ private_ip }}:8008/patroni"
         status_code: 200
         return_content: true
+        timeout: 5
       register: patroni_status
       retries: 30
       delay: 10

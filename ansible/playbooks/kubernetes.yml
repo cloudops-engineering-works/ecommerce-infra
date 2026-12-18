@@ -109,6 +109,24 @@
           no_log: true
           when: existing_member.stdout | trim == ""
 
+        - name: Wait for joined node registration
+          ansible.builtin.command:
+            argv:
+              - /snap/bin/k8s
+              - kubectl
+              - get
+              - node
+              - "{{ inventory_hostname }}"
+              - --request-timeout=10s
+              - -o
+              - name
+          delegate_to: "{{ bootstrap_node }}"
+          register: node_registration
+          changed_when: false
+          until: node_registration.rc == 0
+          retries: 60
+          delay: 5
+
         - name: Wait for joined node readiness
           ansible.builtin.command:
             argv:

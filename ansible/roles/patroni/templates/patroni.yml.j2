@@ -89,6 +89,7 @@ postgresql:
     - local all postgres peer
     - local all all scram-sha-256
     - hostssl all postgres 127.0.0.1/32 scram-sha-256
+    - hostssl replication replicator 127.0.0.1/32 scram-sha-256
 {% for host in groups['postgresql'] | sort %}
     - hostssl replication replicator {{ hostvars[host].private_ip }}/32 scram-sha-256
     - hostssl all rewind_user {{ hostvars[host].private_ip }}/32 scram-sha-256
